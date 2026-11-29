@@ -24,6 +24,7 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Iniciar Sesión');
         $response->assertSee('AutoBitacora');
+        $response->assertSee('href="'.asset('web/').'" target="_blank" rel="noopener noreferrer"', false);
     }
 
     /**

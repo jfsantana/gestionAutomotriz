@@ -22,6 +22,14 @@ Aplicación web multiempresa para gestionar clientes, vehículos, servicios, ór
 
 ## Funcionalidades
 
+La portada utiliza cuatro escenas ilustrativas generadas con IA: un propietario buscando su historial, una propietaria junto a su vehículo, un taller y una flota. Son imágenes JPEG locales y comprimidas en `public/web/images`, no fotografías de clientes. En móvil, la escena principal aparece antes del texto; el ejemplo conceptual de la plataforma se despliega desde **Ver cómo se organiza el historial**.
+
+La página informativa pública se encuentra en `public/web/index.html` y se visita en `/web/`, relativo a la raíz pública de la aplicación. Usa estilos y JavaScript locales, sin dependencias ni compilación; sus accesos apuntan al login y al registro de propietarios existentes. El enlace **Conoce AutoBitácora**, disponible en el login y en la navegación del sistema y del portal de clientes, abre esta página en una nueva pestaña sin reemplazar el dashboard. Presenta por separado las soluciones para particulares, talleres/concesionarios y flotas. Incluye la sección Aliados con Venecode y un enlace a su sitio comercial. La vista de control vehicular muestra placas, kilometraje y servicios ficticios, no información real de clientes.
+
+**Contáctenos** abre el formulario Laravel `/contact`, disponible también para particulares sin empresa: el nombre de empresa o flota es opcional. Envía una consulta únicamente al correo comercial configurado en `COMMERCIAL_CONTACT_EMAIL` (por defecto, el correo comercial de Venecode), usando el correo existente y sin depender de workers. El remitente técnico es el configurado en el servidor; el correo del visitante se utiliza únicamente como `Reply-To`, sin confirmaciones automáticas ni creación de cuentas. El formulario no publica la dirección de destino.
+
+El contacto exige CSRF y la validación **en servidor** de Cloudflare Turnstile con las claves privadas existentes; no acepta claves de prueba ni omite el captcha cuando la configuración o el proveedor fallan. Tiene un campo señuelo, límites de longitud y formato, contenido HTML escapado y un máximo de **3 intentos cada 10 minutos** por visitante con un contador separado de los demás formularios. No admite adjuntos. Si SMTP falla, informa el error en lugar de mostrar un envío exitoso. Estas medidas reducen el abuso automatizado; no certifican la identidad del visitante ni garantizan que todo mensaje sea legítimo.
+
 | Área | Funciones disponibles |
 |---|---|
 | Empresas y usuarios | Empresas/talleres, administradores de empresa, personal operativo y activación/desactivación de accesos. |

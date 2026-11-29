@@ -40,6 +40,10 @@ return [
         'secret' => env('TURNSTILE_SECRET_KEY'),
     ],
 
+    'commercial_contact' => [
+        'email' => env('COMMERCIAL_CONTACT_EMAIL', 'venecode.contact@gmail.com'),
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

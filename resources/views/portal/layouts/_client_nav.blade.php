@@ -45,5 +45,6 @@
 
 <div class="mt-4 pt-3 border-top px-2 text-muted" style="font-size: 0.75rem;">
     <p class="mb-1 fw-semibold text-dark">AutoBitacora SaaS</p>
+    <a href="{{ asset('web/') }}" target="_blank" rel="noopener noreferrer" class="d-inline-block py-2" aria-label="Conoce AutoBitácora (abre en una nueva pestaña)">Conoce AutoBitácora <span aria-hidden="true">&nearr;</span></a>
     <p class="mb-0">Entorno privado y confidencial para propietarios.</p>
 </div>

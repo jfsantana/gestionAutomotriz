@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102338">
+    <meta name="description" content="Controla tus vehículos y sus mantenimientos con AutoBitácora. Historial de servicios, kilometraje y próximos controles para particulares, talleres, concesionarios y flotas.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_VE">
+    <meta property="og:title" content="AutoBitácora | Gestiona tus vehículos. Controla cada mantenimiento.">
+    <meta property="og:description" content="Sabe qué servicio recibió cada vehículo y cuándo le toca el próximo. Control vehicular para particulares, talleres y flotas.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="AutoBitácora | Gestión automotriz">
+    <meta name="twitter:description" content="Vehículos, historial y próximos mantenimientos bajo control: para tu carro, tu taller o tu flota.">
+    <title>AutoBitácora | Control de vehículos y mantenimientos para particulares, talleres y flotas</title>
+    <link rel="icon" type="image/png" href="../images/autobitacoraLogo.png">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./site.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <symbol id="i-car" viewBox="0 0 24 24"><path d="m5 8 2-4h10l2 4M4 8h16l1 4v6h-3v-3H6v3H3v-6l1-4ZM7 11h.01M17 11h.01"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></symbol>
+        <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a5.5 5.5 0 0 0-6.9 6.9L3 18a2.1 2.1 0 0 0 3 3l4.8-4.8a5.5 5.5 0 0 0 6.9-6.9L14 13l-3-3 3.7-3.7Z"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5Zm0 0v5h5M8 12h8m-8 4h8"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6l8-4Zm-4 10 3 3 5-6"/></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></symbol>
+    </svg>
+
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="#inicio" aria-label="AutoBitácora, inicio">
+                <span class="brand-mark"><svg class="icon"><use href="#i-car"/></svg></span>
+                <span>Auto<span class="brand-accent">Bitácora</span><small>GESTIÓN AUTOMOTRIZ</small></span>
+            </a>
+            <nav class="desktop-nav" aria-label="Navegación principal">
+                <a href="#soluciones">Para quién es</a>
+                <a href="#funciones">La plataforma</a>
+                <a href="#como-funciona">Cómo funciona</a>
+                <a href="#aliados">Aliados</a>
+                <a href="#preguntas">Preguntas</a>
+                <a href="../login">Acceder</a>
+            </nav>
+            <a class="button button-small header-access" href="../contact">Contáctenos <svg class="icon"><use href="#i-arrow"/></svg></a>
+            <details class="mobile-menu">
+                <summary aria-label="Abrir o cerrar menú de navegación"><svg class="icon"><use href="#i-menu"/></svg><span>Menú</span></summary>
+                <nav aria-label="Navegación móvil">
+                    <a href="#soluciones">Para quién es</a>
+                    <a href="#funciones">La plataforma</a>
+                    <a href="#como-funciona">Cómo funciona</a>
+                    <a href="#aliados">Aliados</a>
+                    <a href="#preguntas">Preguntas frecuentes</a>
+                    <a href="../contact">Contáctenos</a>
+                    <a class="mobile-access" href="../login">Acceder al sistema <svg class="icon"><use href="#i-arrow"/></svg></a>
+                </nav>
+            </details>
+        </div>
+    </header>
+
+    <main id="contenido">
+        <section class="hero" id="inicio" aria-labelledby="hero-title">
+            <div class="container hero-grid">
+                <div class="hero-copy">
+                    <span class="eyebrow hero-eyebrow"><span class="status-dot"></span> CONTROL DE VEHÍCULOS Y MANTENIMIENTOS</span>
+                    <h1 id="hero-title">Gestiona tus<br>vehículos.<br><span>Controla cada<br>mantenimiento.</span></h1>
+                    <p>¿Qué servicio se le hizo a cada vehículo? ¿Con qué kilometraje? ¿Cuándo le toca el próximo? Lleva ese control en AutoBitácora, tengas un carro particular, un taller o una flota.</p>
+                    <div class="hero-profiles" aria-label="Encuentra la solución para tu perfil">
+                        <a href="#particulares"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg> Soy particular</a>
+                        <a href="#talleres"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg> Tengo un taller</a>
+                        <a href="#flotas"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg> Gestiono una flota</a>
+                    </div>
+                    <div class="hero-actions">
+                        <a class="button button-light" href="#soluciones">Encuentra tu solución <svg class="icon"><use href="#i-arrow"/></svg></a>
+                        <a class="text-link" href="../login">Ya tengo una cuenta <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <div class="hero-trust">
+                        <span><svg class="icon"><use href="#i-check"/></svg> Historial por vehículo</span>
+                        <span><svg class="icon"><use href="#i-check"/></svg> Próximos controles por fecha y km</span>
+                    </div>
+                </div>
+
+                <div class="hero-visual">
+                    <figure class="hero-scene">
+                        <img src="./images/historial-olvidado.jpg" width="768" height="512" fetchpriority="high" alt="Propietario junto a su carro, revisando facturas y su teléfono para recordar el último mantenimiento.">
+                        <figcaption><span class="eyebrow">¿TE HA PASADO?</span><strong>¿Cuándo fue el último cambio de aceite?</strong><p>Si tienes que buscar facturas para recordarlo, necesitas una bitácora.</p></figcaption>
+                    </figure>
+                    <p class="scene-note">Escenas ilustrativas generadas con IA, no fotografías de clientes.</p>
+                    <details class="hero-example">
+                        <summary>Ver cómo se organiza el historial</summary>
+                <div class="product-preview" aria-label="Vista conceptual de la plataforma con datos ficticios">
+                    <div class="preview-caption"><span class="status-dot"></span> ASÍ SE VE EL CONTROL DE TUS VEHÍCULOS</div>
+                    <div class="preview-window">
+                        <div class="window-bar"><span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>AutoBitácora / Control vehicular</span><svg class="icon"><use href="#i-shield"/></svg></div>
+                        <div class="preview-body">
+                            <div class="preview-sidebar" aria-hidden="true">
+                                <span class="sidebar-icon selected"><svg class="icon"><use href="#i-grid"/></svg></span>
+                                <span class="sidebar-icon"><svg class="icon"><use href="#i-users"/></svg></span>
+                                <span class="sidebar-icon"><svg class="icon"><use href="#i-car"/></svg></span>
+                                <span class="sidebar-icon"><svg class="icon"><use href="#i-tool"/></svg></span>
+                                <span class="sidebar-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
+                            </div>
+                            <div class="preview-content">
+                                <div class="preview-heading"><div><span class="mini-label">CADA UNIDAD, CON SU HISTORIAL</span><h2>Mis vehículos</h2></div><span class="demo-badge">DATOS DE EJEMPLO</span></div>
+                                <div class="preview-metrics">
+                                    <div><span>Vehículos</span><strong>03</strong><small>En esta bitácora</small></div>
+                                    <div><span>Servicios</span><strong>12</strong><small>En el historial</small></div>
+                                    <div><span>Próximos controles</span><strong>02</strong><small>Por revisar</small></div>
+                                </div>
+                                <div class="preview-vehicles">
+                                    <span class="mini-label">VEHÍCULO · KILOMETRAJE · SERVICIO</span>
+                                    <div class="preview-vehicle"><span class="vehicle-icon"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg></span><div class="preview-vehicle-main"><strong>Sedán · ABC123</strong><span>48.200 km · Cambio de aceite</span></div><span class="badge badge-blue">En progreso</span></div>
+                                    <div class="preview-vehicle"><span class="vehicle-icon"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg></span><div class="preview-vehicle-main"><strong>SUV · DEF456</strong><span>31.500 km · Revisión de frenos</span></div><span class="badge badge-green">Completado</span></div>
+                                    <div class="preview-vehicle"><span class="vehicle-icon"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg></span><div class="preview-vehicle-main"><strong>Utilitario · GHI789</strong><span>72.000 km · Servicio preventivo</span></div><span class="badge badge-amber">Próximo control</span></div>
+                                </div>
+                                <div class="preview-reminder"><span class="reminder-icon"><svg class="icon"><use href="#i-clock"/></svg></span><div><strong>ABC123 · Próximo cambio de aceite</strong><span>Control registrado para los 53.200 km</span></div><svg class="icon"><use href="#i-check"/></svg></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="preview-footnote">Diseño conceptual · Datos de ejemplo, no información de clientes.</div>
+                </div>
+                    </details>
+                </div>
+            </div>
+            <div class="container hero-bottom"><span>NO PIERDAS EL HISTORIAL DE TUS VEHÍCULOS.</span><p>Placa, kilometraje, servicios realizados y próximos controles en una misma bitácora.</p><a href="#soluciones" aria-label="Descubrir soluciones para particulares, talleres y flotas">↓</a></div>
+        </section>
+
+        <section class="audiences section" id="soluciones" aria-labelledby="solutions-title">
+            <div class="container">
+                <div class="section-heading split-heading"><div><span class="eyebrow">UN CARRO, UN TALLER O UNA FLOTA</span><h2 id="solutions-title">El mantenimiento necesita control.<br>Encuentra el tuyo.</h2></div><p>Olvidar un servicio, perder una observación o no saber qué vehículo necesita atención complica la gestión. AutoBitácora reúne esa información según tu perfil.</p></div>
+                <div class="audience-grid">
+                    <article class="audience-card" id="particulares"><span class="card-number">01 / PARTICULARES</span><img class="audience-photo" src="./images/propietaria-vehiculo.jpg" width="768" height="512" loading="lazy" decoding="async" alt="Propietaria consultando su teléfono al lado de su vehículo estacionado."><h3>Tu carro, su historial<br>y su próximo servicio.</h3><p>¿Guardaste el servicio en una factura que ahora no encuentras? Registra tus vehículos y mantenimientos personales y consulta su historial sin depender de tu memoria. Puedes empezar sin tener un taller asignado.</p><div class="card-footer"><a href="../register">Crear mi cuenta de propietario <span aria-hidden="true">↗</span></a><svg class="icon"><use href="#i-car"/></svg></div></article>
+                    <article class="audience-card" id="talleres"><span class="card-number">02 / TALLERES Y CONCESIONARIOS</span><img class="audience-photo" src="./images/taller-servicio.jpg" width="768" height="512" loading="lazy" decoding="async" alt="Técnica revisando una tablet junto a un vehículo con el capó abierto en un taller equipado."><h3>Cada servicio del taller,<br>con orden y responsable.</h3><p>Un cliente pregunta qué se le hizo a su carro. Ten la respuesta en su historial: servicios, mecánicos, estados, costos, observaciones y evidencias de cada trabajo.</p><div class="card-footer"><a href="../contact">Consultar para mi taller <span aria-hidden="true">↗</span></a><svg class="icon"><use href="#i-tool"/></svg></div></article>
+                    <article class="audience-card" id="flotas"><span class="card-number">03 / FLOTAS VEHICULARES</span><img class="audience-photo" src="./images/control-flota.jpg" width="768" height="512" loading="lazy" decoding="async" alt="Responsable de flota revisando una tablet frente a varios vehículos comerciales estacionados."><h3>Todos tus vehículos.<br>Un control por unidad.</h3><p>¿A cuál unidad le toca servicio y cuál ya fue atendida? Consulta el historial, el kilometraje registrado y los próximos controles de cada vehículo. La capacidad depende de tu plan.</p><div class="card-footer"><a href="../contact">Conocer opciones para mi flota <span aria-hidden="true">↗</span></a><svg class="icon"><use href="#i-grid"/></svg></div></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="features section" id="funciones" aria-labelledby="features-title">
+            <div class="container">
+                <div class="section-heading"><span class="eyebrow">DE LA PLACA AL PRÓXIMO MANTENIMIENTO</span><h2 id="features-title">Deja de buscar datos.<br>Empieza a controlar tus vehículos.</h2><p>Sabe qué se hizo, a qué vehículo, con qué kilometraje y qué servicio viene después. Sin depender de notas dispersas para reconstruir su historial.</p></div>
+                <div class="feature-grid">
+                    <article class="feature-card"><span class="feature-icon"><svg class="icon"><use href="#i-car"/></svg></span><h3>Una ficha por vehículo</h3><p>Identifica cada unidad por su placa, marca, modelo, fotografía y kilometraje, vinculada a su propietario.</p></article>
+                    <article class="feature-card"><span class="feature-icon"><svg class="icon"><use href="#i-tool"/></svg></span><h3>Órdenes de mantenimiento</h3><p>Servicios preventivos y correctivos, responsables, estados, costos y observaciones para acompañar cada intervención.</p></article>
+                    <article class="feature-card"><span class="feature-icon"><svg class="icon"><use href="#i-file"/></svg></span><h3>No pierdas su historial</h3><p>Revisa fechas, trabajos, observaciones y fotografías. Distingue los servicios realizados por el taller de los registros personales.</p></article>
+                    <article class="feature-card"><span class="feature-icon"><svg class="icon"><use href="#i-clock"/></svg></span><h3>Cuándo toca el próximo servicio</h3><p>Registra el próximo control por fecha o kilometraje y consulta los vencimientos, con recordatorios y avisos por correo.</p></article>
+                    <article class="feature-card"><span class="feature-icon"><svg class="icon"><use href="#i-phone"/></svg></span><h3>Portal del propietario</h3><p>Un espacio para que el cliente consulte sus vehículos, revise su historial y mantenga actualizada su información.</p></article>
+                    <article class="feature-card"><span class="feature-icon"><svg class="icon"><use href="#i-shield"/></svg></span><h3>Equipo y accesos por rol</h3><p>Administradores, personal operativo y clientes con funciones diferenciadas y acceso según su empresa y perfil.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="workflow section" id="como-funciona" aria-labelledby="workflow-title">
+            <div class="container workflow-grid">
+                <div class="workflow-copy"><span class="eyebrow">CONTROL VEHICULAR EN TRES PASOS</span><h2 id="workflow-title">Agrega el vehículo.<br>Registra el servicio.<br>Controla lo que sigue.</h2><p>Desde tu carro particular hasta los vehículos de tus clientes o de tu flota: cada mantenimiento se convierte en parte de una bitácora que puedes consultar.</p><a class="text-link dark-link" href="../login">Entrar a mi control vehicular <svg class="icon"><use href="#i-arrow"/></svg></a></div>
+                <ol class="workflow-steps">
+                    <li><span class="step-number">01</span><div><h3>Identifica cada vehículo</h3><p>Registra la placa, los datos de la unidad y su kilometraje. En el taller, relaciónalo con el cliente correspondiente.</p></div></li>
+                    <li><span class="step-number">02</span><div><h3>Guarda lo que se le hizo</h3><p>Documenta el servicio, su fecha, observaciones y evidencias. En el taller, asigna al responsable y actualiza el estado.</p></div></li>
+                    <li><span class="step-number">03</span><div><h3>Revisa el próximo mantenimiento</h3><p>Consulta el historial y registra cuándo corresponde el siguiente control por fecha o kilometraje.</p></div></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="connection section" aria-labelledby="connection-title">
+            <div class="container connection-grid">
+                <div class="connection-visual" aria-hidden="true">
+                    <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+                    <div class="connection-center"><svg class="icon"><use href="#i-car"/></svg><span>Tu vehículo</span></div>
+                    <span class="connection-node node-workshop"><svg class="icon"><use href="#i-tool"/></svg> Servicio realizado</span>
+                    <span class="connection-node node-client"><svg class="icon"><use href="#i-clock"/></svg> Próximo control</span>
+                    <span class="connection-node node-history"><svg class="icon"><use href="#i-file"/></svg> Historial por placa</span>
+                </div>
+                <div class="connection-copy"><span class="eyebrow">EL VEHÍCULO ES EL CENTRO DE SU BITÁCORA</span><h2 id="connection-title">¿Sabes qué servicio<br>le toca a cada vehículo?</h2><p>No basta con saber cuántos vehículos tienes. Necesitas conocer qué mantenimiento recibió cada uno y qué control viene después. AutoBitácora te ayuda a reunir ese seguimiento por unidad.</p><ul class="benefit-list"><li><svg class="icon"><use href="#i-check"/></svg> Servicios y kilometraje asociados al vehículo</li><li><svg class="icon"><use href="#i-check"/></svg> Historial consultable por el propietario</li><li><svg class="icon"><use href="#i-check"/></svg> Acceso desde computadora, tablet o celular</li></ul></div>
+            </div>
+        </section>
+
+        <section class="partners section" id="aliados" aria-labelledby="partners-title">
+            <div class="container">
+                <div class="section-heading partners-heading">
+                    <span class="eyebrow">ALIANZA COMERCIAL</span>
+                    <h2 id="partners-title">Aliados para seguir avanzando.</h2>
+                    <p>Conectamos la gestión automotriz con el talento tecnológico de nuestro aliado comercial.</p>
+                </div>
+                <article class="partner-card" aria-labelledby="venecode-title">
+                    <div class="partner-identity">
+                        <span class="partner-wordmark" aria-label="Venecode">Vene<span>Code</span></span>
+                        <span class="partner-label">ALIADO COMERCIAL</span>
+                    </div>
+                    <div class="partner-content">
+                        <h3 id="venecode-title">Venecode <span>Soluciones tecnológicas y desarrollo de software</span></h3>
+                        <p>Venecode forma parte de nuestra red de aliados comerciales. Una colaboración que reúne tecnología, desarrollo de software y una visión orientada a las necesidades de los negocios que utilizan AutoBitácora.</p>
+                        <ul class="partner-specialties" aria-label="Áreas de colaboración">
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Desarrollo de software</li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Soluciones web</li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Innovación tecnológica</li>
+                        </ul>
+                        <a class="button partner-link" href="https://venecode.com/" target="_blank" rel="noopener noreferrer" aria-label="Visitar venecode.com (abre en una nueva pestaña)">Visitar venecode.com <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="faq section" id="preguntas" aria-labelledby="faq-title">
+            <div class="container faq-grid">
+                <div class="section-heading"><span class="eyebrow">ANTES DE COMENZAR</span><h2 id="faq-title">Lo esencial,<br>sin complicaciones.</h2><p>Conoce cómo encaja AutoBitácora en tu operación.</p></div>
+                <div class="faq-list">
+                    <details><summary>¿Puedo usarlo para mi carro sin tener un taller?<span class="faq-plus" aria-hidden="true"></span></summary><p>Sí. Como particular puedes crear tu cuenta, registrar tus vehículos y llevar mantenimientos personales sin tener un taller asignado. El acceso, su vigencia y la cantidad de vehículos dependen de tu plan.</p></details>
+                    <details><summary>¿Sirve para gestionar una flota vehicular?<span class="faq-plus" aria-hidden="true"></span></summary><p>Sí. El perfil de propietario de flota permite reunir vehículos e historiales dentro de tu portal, según la capacidad y vigencia del plan asignado. Cada unidad conserva sus propios registros y próximos controles.</p></details>
+                    <details><summary>¿Es un sistema de rastreo GPS?<span class="faq-plus" aria-hidden="true"></span></summary><p>No. AutoBitácora organiza vehículos, kilometraje registrado y servicios de mantenimiento. No ofrece ubicación en tiempo real, telemetría ni lectura automática de sensores del vehículo.</p></details>
+                    <details><summary>¿Necesito instalar una aplicación?<span class="faq-plus" aria-hidden="true"></span></summary><p>No. Accedes desde un navegador en tu computadora, tablet o celular, con conexión a Internet.</p></details>
+                    <details><summary>¿El cliente tiene acceso al sistema del taller?<span class="faq-plus" aria-hidden="true"></span></summary><p>El cliente utiliza su propio portal para consultar sus vehículos e historial. No accede al panel administrativo del taller ni a las funciones del personal operativo.</p></details>
+                    <details><summary>¿Puedo registrar mantenimientos personales?<span class="faq-plus" aria-hidden="true"></span></summary><p>Sí. El portal permite al propietario registrar mantenimientos personales. Se diferencian de los realizados por un taller y no se presentan como verificados por este.</p></details>
+                    <details><summary>¿Cómo funcionan los avisos y recordatorios?<span class="faq-plus" aria-hidden="true"></span></summary><p>La plataforma contempla avisos por correo y seguimiento por fecha y kilometraje. Los avisos de WhatsApp requieren un número verificado y la configuración y aprobación de las plantillas del proveedor. La recepción depende de los servicios de mensajería.</p></details>
+                    <details><summary>¿Incluye cobros electrónicos o facturación fiscal?<span class="faq-plus" aria-hidden="true"></span></summary><p>Se pueden registrar costos y gestionar información de suscripciones. Esto no equivale a una pasarela de pago, facturación fiscal o conciliación bancaria.</p></details>
+                    <details><summary>¿Qué funciones están disponibles en mi cuenta?<span class="faq-plus" aria-hidden="true"></span></summary><p>Las funciones y el acceso dependen del rol, el plan asignado y su vigencia. Los propietarios pueden crear su cuenta; los accesos de empresa y personal operativo se administran dentro del sistema.</p></details>
+                </div>
+            </div>
+        </section>
+
+        <section class="cta-section" aria-labelledby="cta-title">
+            <div class="container cta-inner"><div><span class="eyebrow">TU CARRO. TU TALLER. TU FLOTA.</span><h2 id="cta-title">Que el próximo servicio<br>no te encuentre sin historial.</h2><p>Empieza a organizar tus vehículos y a llevar el control de sus mantenimientos.</p></div><div class="cta-actions"><a class="button button-light" href="../contact">Consultar para mi taller o flota <svg class="icon"><use href="#i-arrow"/></svg></a><a class="text-link" href="../register">Soy particular: crear mi cuenta <span aria-hidden="true">↗</span></a></div></div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-top">
+            <div><a class="brand footer-brand" href="#inicio"><span class="brand-mark"><svg class="icon"><use href="#i-car"/></svg></span><span>Auto<span class="brand-accent">Bitácora</span><small>GESTIÓN AUTOMOTRIZ</small></span></a><p>Control de vehículos y mantenimientos.<br>Para particulares, talleres y flotas.</p></div>
+            <nav aria-label="Enlaces del pie de página"><a href="#funciones">La plataforma</a><a href="#aliados">Aliados comerciales</a><a href="#preguntas">Preguntas frecuentes</a><a href="../contact">Contáctenos</a><a href="../login">Iniciar sesión</a><a href="../register">Cuenta de propietario</a></nav>
+        </div>
+        <div class="container footer-bottom"><span>© <span id="year">2026</span> AutoBitácora. Todos los derechos reservados.</span><span>Vehículos, kilometraje y servicios bajo control.</span></div>
+    </footer>
+</body>
+</html>

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\ClientActivationController;
 use App\Http\Controllers\ClientSubscriptionController;
+use App\Http\Controllers\CommercialContactController;
 use App\Http\Controllers\CompanyAdminController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CompanyProfileController;
@@ -29,6 +30,8 @@ use App\Http\Controllers\SubscriptionPlanController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WorkshopCustomerRelationshipController;
 use App\Http\Middleware\EnsureCustomerEmailVerified;
+use App\Http\Middleware\EnsureCustomerRegistrationIsActive;
+use App\Http\Middleware\EnsurePolicyAccepted;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +46,13 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 // Endpoint técnico de diagnóstico (público, sin auth, respuesta JSON)
 Route::get('/health', HealthController::class)->name('health');
+
+Route::withoutMiddleware([EnsureCustomerRegistrationIsActive::class, EnsurePolicyAccepted::class])->group(function () {
+    Route::get('/contact', [CommercialContactController::class, 'create'])->name('commercial-contact.create');
+    Route::post('/contact', [CommercialContactController::class, 'store'])
+        ->middleware('throttle:3,10,commercial-contact:')
+        ->name('commercial-contact.store');
+});
 
 // Rutas de autenticación (invitados)
 Route::middleware('guest')->group(function () {

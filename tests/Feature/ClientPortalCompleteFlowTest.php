@@ -245,6 +245,16 @@ class ClientPortalCompleteFlowTest extends TestCase
         $responseCompanies->assertStatus(403);
     }
 
+    public function test_customer_dashboard_links_to_informational_site_in_a_new_tab(): void
+    {
+        $user = $this->createPortalCustomerUser();
+
+        $this->actingAs($user)->get(route('portal.dashboard'))
+            ->assertOk()
+            ->assertSee('Conoce AutoBitácora')
+            ->assertSee('href="'.asset('web/').'" target="_blank" rel="noopener noreferrer"', false);
+    }
+
     public function test_non_premium_customer_sees_only_three_vehicles_and_hidden_count(): void
     {
         $user = $this->createPortalCustomerUser();

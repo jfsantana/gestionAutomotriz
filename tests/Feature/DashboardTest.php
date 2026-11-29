@@ -70,6 +70,16 @@ class DashboardTest extends TestCase
         $response->assertSee('class="sidebar bg-white ', false);
     }
 
+    public function test_dashboard_links_to_informational_site_without_replacing_home_navigation(): void
+    {
+        $user = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('href="'.asset('web/').'" target="_blank" rel="noopener noreferrer"', false)
+            ->assertSee('href="'.route('dashboard').'"', false);
+    }
+
     public function test_super_admin_does_not_receive_company_sidebar_palette_on_company_dashboard(): void
     {
         $user = User::factory()->create(['role' => 'super_admin']);

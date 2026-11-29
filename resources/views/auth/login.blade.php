@@ -96,6 +96,8 @@
 
         <div class="text-center mt-4 border-top pt-3">
             <p class="small mb-2">¿Eres propietario de un vehículo? <a href="{{ route('customer.register') }}">Crear cuenta de cliente</a></p>
+            <a href="{{ asset('web/') }}" target="_blank" rel="noopener noreferrer" class="d-inline-block small mb-2" aria-label="Conoce AutoBitácora (abre en una nueva pestaña)">Conoce AutoBitácora <span aria-hidden="true">&nearr;</span></a>
+            <br>
             <span class="text-muted small">Plataforma Segura Multiempresa</span>
         </div>
     </div>

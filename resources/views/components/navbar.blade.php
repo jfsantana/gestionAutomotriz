@@ -44,6 +44,11 @@
                 @endif
 
                 <li class="nav-item">
+                    <a href="{{ asset('web/') }}" target="_blank" rel="noopener noreferrer" class="nav-link text-light" aria-label="Conoce AutoBitácora (abre en una nueva pestaña)">
+                        Conoce AutoBitácora <span aria-hidden="true">&nearr;</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" href="{{ route('health') }}" target="_blank" title="Diagnóstico técnico del sistema">
                         <span class="badge bg-outline-info border text-info">&#9679; Diagnóstico (/health)</span>
                     </a>
