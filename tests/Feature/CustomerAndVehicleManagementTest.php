@@ -8,6 +8,7 @@ use App\Domain\Companies\Models\Company;
 use App\Domain\Companies\Models\Customer;
 use App\Domain\Vehicles\Models\Vehicle;
 use App\Models\User;
+use App\Rules\VenezuelanMobilePhone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -100,7 +101,7 @@ class CustomerAndVehicleManagementTest extends TestCase
         $payload = [
             'full_name' => 'Alejandro Morales',
             'email' => 'amorales@test.do',
-            'phone' => '809-555-2222',
+            'phone' => '04221234567',
             'document_type' => 'cedula',
             'document_number' => '001-0000002-2',
             'customer_type' => 'individual',
@@ -111,8 +112,32 @@ class CustomerAndVehicleManagementTest extends TestCase
         $created = Customer::where('document_number', '001-0000002-2')->first();
         $this->assertNotNull($created);
         $this->assertEquals($this->companyA->id, $created->company_id);
+        $this->assertSame('584221234567', $created->phone);
 
         $response->assertRedirect(route('customers.show', $created));
+    }
+
+    public function test_workshop_cannot_create_a_customer_with_an_invalid_venezuelan_mobile_number(): void
+    {
+        $this->actingAs($this->adminA)->post('/customers', [
+            'full_name' => 'Cliente Inválido',
+            'phone' => '04101234567',
+            'customer_type' => 'individual',
+        ])->assertSessionHasErrors(['phone' => VenezuelanMobilePhone::MESSAGE]);
+
+        $this->assertDatabaseMissing('customers', ['full_name' => 'Cliente Inválido']);
+    }
+
+    public function test_workshop_cannot_update_a_customer_with_an_invalid_venezuelan_mobile_number(): void
+    {
+        $this->actingAs($this->adminA)->put(route('customers.update', $this->customerA), [
+            'full_name' => 'No debe guardarse',
+            'phone' => '04101234567',
+            'customer_type' => 'individual',
+        ])->assertSessionHasErrors(['phone' => VenezuelanMobilePhone::MESSAGE]);
+
+        $this->assertSame('Mario Rossi', $this->customerA->fresh()->full_name);
+        $this->assertSame('809-555-1111', $this->customerA->fresh()->phone);
     }
 
     /**

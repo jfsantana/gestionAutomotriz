@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Companies\Models\Customer;
 use App\Models\User;
 use App\Rules\TurnstileRule;
+use App\Rules\VenezuelanMobilePhone;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class CustomerSelfRegistrationController extends Controller
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email', Rule::unique('customers', 'email')],
-            'phone' => ['nullable', 'string', 'max:50'],
+            'phone' => ['nullable', 'string', 'max:50', new VenezuelanMobilePhone],
             'customer_type' => ['required', Rule::in(['individual', 'fleet_owner'])],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'cf-turnstile-response' => ['bail', 'required', 'string', new TurnstileRule(requireConfigured: true)],

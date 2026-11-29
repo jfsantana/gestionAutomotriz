@@ -34,7 +34,7 @@
             </div>
             <div class="mb-3">
                 <label for="phone" class="form-label small fw-semibold">Teléfono (opcional)</label>
-                <input id="phone" name="phone" value="{{ old('phone') }}" class="form-control" maxlength="50" autocomplete="tel">
+                <x-venezuelan-mobile-input :value="old('phone')" />
             </div>
             <div class="mb-3">
                 <label for="customer_type" class="form-label small fw-semibold">Tipo de cuenta</label>

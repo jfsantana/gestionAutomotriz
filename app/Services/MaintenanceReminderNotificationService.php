@@ -3,19 +3,18 @@
 namespace App\Services;
 
 use App\Domain\Maintenance\Models\MaintenanceOrder;
-use App\Mail\MaintenanceReminderMail;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class MaintenanceReminderNotificationService
 {
     public const TIMEZONE = 'America/Caracas';
 
-    public const ALREADY_SENT = 'Ya se envió un recordatorio hoy. Podrás enviarlo de nuevo mañana (hora de Caracas).';
+    public const ALREADY_SENT = 'Ya se solicitó un recordatorio hoy. Podrás solicitarlo de nuevo mañana (hora de Caracas).';
 
-    public const DELIVERY_ERROR = 'No se pudo enviar el recordatorio. Revisa el servicio de correo antes de reintentar; el cliente podría no haber recibido el mensaje.';
+    public const DELIVERY_ERROR = 'No se pudo programar el recordatorio. Revisa las colas de notificaciones.';
+
+    public function __construct(private CustomerNotificationService $notifications) {}
 
     public function unavailableReason(MaintenanceOrder $order): ?string
     {
@@ -35,12 +34,9 @@ class MaintenanceReminderNotificationService
         }
 
         $subscription = $order->company->currentSubscription;
-        if ($subscription ? ! $subscription->isOperable() : ! in_array($order->company->status, ['active', 'trial'], true)) {
+        if ($order->company->status === 'suspended'
+            || ($subscription ? ! $subscription->isOperable() : ! in_array($order->company->status, ['active', 'trial'], true))) {
             return 'La empresa no tiene una suscripción operativa para enviar recordatorios.';
-        }
-
-        if (! filter_var($order->customer->email, FILTER_VALIDATE_EMAIL)) {
-            return 'El cliente no tiene un email válido. Actualiza sus datos antes de enviar el recordatorio.';
         }
 
         return null;
@@ -54,7 +50,7 @@ class MaintenanceReminderNotificationService
 
     public function send(MaintenanceOrder $order, bool $automatic = false): bool
     {
-        return DB::transaction(function () use ($order, $automatic): bool {
+        $eligible = DB::transaction(function () use ($order, $automatic): ?MaintenanceOrder {
             // El bloqueo de la orden serializa los envíos manuales y automáticos.
             $order = MaintenanceOrder::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -63,25 +59,25 @@ class MaintenanceReminderNotificationService
             }
 
             if ($this->wasSentToday($order)) {
-                return false;
+                return null;
             }
 
             if ($automatic && $order->next_due_date?->toDateString() !== now(self::TIMEZONE)->addDays(2)->toDateString()) {
-                return false;
+                return null;
             }
 
-            try {
-                Mail::to($order->customer->email)->send(new MaintenanceReminderMail($order));
-            } catch (TransportExceptionInterface $exception) {
-                report($exception);
-
-                throw $exception;
-            }
-
-            $order->reminder_sent_at = now();
-            $order->save();
-
-            return true;
+            return $order;
         });
+
+        if ($eligible === null) {
+            return false;
+        }
+
+        $accepted = $this->notifications->maintenanceReminder($eligible);
+        if (! $accepted && ! $this->wasSentToday($eligible->refresh())) {
+            throw ValidationException::withMessages(['reminder' => self::DELIVERY_ERROR]);
+        }
+
+        return $accepted;
     }
 }

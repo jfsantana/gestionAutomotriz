@@ -11,6 +11,10 @@
             <p class="text-muted small">SaaS de Gestión Vehicular &bull; Acceso al Sistema</p>
         </div>
 
+        @if (session('status'))
+            <div class="alert alert-success py-2 small" role="alert">{{ session('status') }}</div>
+        @endif
+
         @if (session('info'))
             <div class="alert alert-info py-2 small" role="alert">
                 {{ session('info') }}
@@ -75,6 +79,10 @@
                 Iniciar Sesión
             </button>
         </form>
+
+        <div class="text-center mt-3">
+            <a href="{{ route('password.request') }}" class="small">¿Olvidaste tu contraseña?</a>
+        </div>
 
         <div class="my-3 d-flex align-items-center gap-3">
             <hr class="flex-grow-1 my-0">

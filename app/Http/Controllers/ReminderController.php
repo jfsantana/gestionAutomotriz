@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class ReminderController extends Controller
 {
@@ -88,15 +87,11 @@ class ReminderController extends Controller
     {
         Gate::authorize('send-maintenance-reminder', $order);
 
-        try {
-            $sent = $notifications->send($order);
-        } catch (TransportExceptionInterface $exception) {
-            return back()->with('error', MaintenanceReminderNotificationService::DELIVERY_ERROR);
-        }
+        $sent = $notifications->send($order);
 
         return back()->with(
             $sent ? 'success' : 'info',
-            $sent ? 'Recordatorio enviado al correo del cliente.' : MaintenanceReminderNotificationService::ALREADY_SENT
+            $sent ? 'Recordatorio programado. Email y WhatsApp verificado se procesan por separado.' : MaintenanceReminderNotificationService::ALREADY_SENT
         );
     }
 }

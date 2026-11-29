@@ -19,6 +19,11 @@ Schedule::command('fleet-subscriptions:process-expired')
     ->dailyAt('00:05')
     ->withoutOverlapping();
 
+Schedule::command('notifications:subscription-expiry')
+    ->dailyAt('08:05')
+    ->timezone(MaintenanceReminderNotificationService::TIMEZONE)
+    ->withoutOverlapping();
+
 Schedule::command('customers:suspend-incomplete-registrations')
     ->everyFiveMinutes()
     ->withoutOverlapping();

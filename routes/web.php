@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\ClientActivationController;
 use App\Http\Controllers\ClientSubscriptionController;
 use App\Http\Controllers\CompanyAdminController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\LocalSystemResetController;
 use App\Http\Controllers\MaintenanceOrderController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\Portal\ClientPortalController;
+use App\Http\Controllers\Portal\WhatsAppPhoneVerificationController;
 use App\Http\Controllers\ReminderController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\StaffController;
@@ -46,6 +48,12 @@ Route::get('/health', HealthController::class)->name('health');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store']);
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store'])
+        ->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])
+        ->middleware('throttle:5,1')->name('password.update');
     Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])
         ->middleware('throttle:10,1')
         ->name('login.google.redirect');
@@ -234,6 +242,11 @@ Route::middleware('auth')->group(function () {
 
         // 5. Mi Cuenta y Seguridad
         Route::get('account', [ClientPortalController::class, 'account'])->name('account');
+        Route::get('account/whatsapp', [WhatsAppPhoneVerificationController::class, 'show'])->name('whatsapp.show');
+        Route::post('account/whatsapp/send', [WhatsAppPhoneVerificationController::class, 'send'])
+            ->middleware('throttle:whatsapp-otp-send')->name('whatsapp.send');
+        Route::post('account/whatsapp/verify', [WhatsAppPhoneVerificationController::class, 'verify'])
+            ->middleware('throttle:whatsapp-otp-verify')->name('whatsapp.verify');
         Route::put('account', [ClientPortalController::class, 'updateAccount'])->name('account.update');
         Route::put('account/password', [ClientPortalController::class, 'updatePassword'])->name('account.password');
         Route::post('account/deactivate', [ClientPortalController::class, 'deactivateAccount'])->name('account.deactivate');

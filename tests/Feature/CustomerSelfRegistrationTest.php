@@ -6,6 +6,7 @@ use App\Domain\Companies\Models\Customer;
 use App\Domain\Users\Models\PlatformPolicy;
 use App\Domain\Users\Models\UserPolicyAcceptance;
 use App\Models\User;
+use App\Rules\VenezuelanMobilePhone;
 use Database\Seeders\PlatformPolicySeeder;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Notifications\Dispatcher;
@@ -21,6 +22,29 @@ use Tests\TestCase;
 class CustomerSelfRegistrationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_public_registration_rejects_an_invalid_venezuelan_mobile_number_without_creating_an_account(): void
+    {
+        config(['services.turnstile.key' => 'test-site', 'services.turnstile.secret' => 'test-secret']);
+        Http::preventStrayRequests();
+        Notification::fake();
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true])]);
+
+        $this->post(route('customer.register.store'), [
+            'cf-turnstile-response' => 'valid-token',
+            'full_name' => 'Registro Teléfono Inválido',
+            'email' => 'invalid-mobile@example.test',
+            'phone' => '04101234567',
+            'customer_type' => 'individual',
+            'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
+        ])->assertSessionHasErrors(['phone' => VenezuelanMobilePhone::MESSAGE]);
+
+        $this->assertDatabaseMissing('users', ['email' => 'invalid-mobile@example.test']);
+        $this->assertDatabaseMissing('customers', ['email' => 'invalid-mobile@example.test']);
+        Http::assertSentCount(1);
+        Notification::assertNothingSent();
+    }
 
     public function test_customer_can_self_register_without_a_workshop_and_must_verify_email(): void
     {

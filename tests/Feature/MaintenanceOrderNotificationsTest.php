@@ -2,17 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Billing\Models\SubscriptionPlan;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Companies\Models\Customer;
 use App\Domain\Maintenance\Models\MaintenanceOrder;
 use App\Domain\Vehicles\Models\Vehicle;
+use App\Jobs\SendCustomerNotification;
+use App\Mail\CustomerEventMail;
 use App\Mail\MaintenanceOrderNotificationMail;
 use App\Models\User;
+use App\Services\CustomerNotificationService;
+use App\Services\Notifications\MaintenanceChanged;
+use App\Services\Notifications\MaintenanceCreated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -31,6 +38,8 @@ class MaintenanceOrderNotificationsTest extends TestCase
 
     protected Vehicle $vehicle;
 
+    private array $handledJobs = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,6 +49,10 @@ class MaintenanceOrderNotificationsTest extends TestCase
             'slug' => 'taller-los-prados',
             'status' => 'active',
             'phone' => '809-555-0100',
+        ]);
+        $plan = SubscriptionPlan::create(['name' => 'Plan de notificaciones', 'slug' => 'notifications', 'monthly_price' => 10]);
+        $this->company->subscriptions()->create([
+            'subscription_plan_id' => $plan->id, 'status' => 'active', 'starts_at' => now()->toDateString(),
         ]);
         $this->admin = User::factory()->create([
             'company_id' => $this->company->id,
@@ -61,6 +74,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
             'year' => 2023,
             'current_mileage' => 10000,
         ]);
+        Queue::fake([SendCustomerNotification::class]);
     }
 
     #[TestWith(['open'])]
@@ -80,6 +94,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
         $this->assertSame(12000, $this->vehicle->fresh()->current_mileage);
         $this->assertSame($status === 'completed', $order->completed_at !== null);
         $this->assertSame($status === 'cancelled', $order->cancelled_at !== null);
+        $this->deliverMaintenanceEmails();
         Mail::assertSentCount(1);
         Mail::assertSent(MaintenanceOrderNotificationMail::class, fn ($mail) => $mail->hasTo('ana@example.com')
             && $mail->hasCc('admin@example.com')
@@ -112,6 +127,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
 
         $response->assertRedirect(route('maintenance-orders.show', $order))->assertSessionMissing('warning');
         $this->assertSame($to, $order->fresh()->status);
+        $this->deliverMaintenanceEmails();
         Mail::assertSentCount(1);
         Mail::assertSent(MaintenanceOrderNotificationMail::class, fn ($mail) => $mail->hasTo('ana@example.com')
             && $mail->hasCc('admin@example.com')
@@ -119,7 +135,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
             && $mail->order->status === $to);
     }
 
-    public function test_edit_without_status_change_does_not_send_another_email(): void
+    public function test_edit_without_status_change_sends_one_customer_email(): void
     {
         $order = $this->createOrder();
         Mail::fake();
@@ -131,7 +147,91 @@ class MaintenanceOrderNotificationsTest extends TestCase
 
         $response->assertRedirect(route('maintenance-orders.show', $order));
         $this->assertSame('Nueva observación', $order->fresh()->customer_notes);
+        $this->deliverMaintenanceEmails();
+        Mail::assertSentCount(1);
+        Mail::assertSent(CustomerEventMail::class, fn ($mail) => $mail->heading === 'Mantenimiento actualizado'
+            && $mail->hasTo('ana@example.com') && $mail->hasCc('admin@example.com'));
+    }
+
+    public function test_identical_maintenance_update_does_not_notify_again(): void
+    {
+        $order = $this->createOrder();
+        Mail::fake();
+
+        $this->actingAs($this->admin)->put(route('maintenance-orders.update', $order), $this->payload())
+            ->assertRedirect(route('maintenance-orders.show', $order));
+
+        $this->deliverMaintenanceEmails();
         Mail::assertNothingSent();
+        Queue::assertNotPushed(SendCustomerNotification::class,
+            fn ($job) => $job->event instanceof MaintenanceCreated || $job->event instanceof MaintenanceChanged);
+    }
+
+    public function test_personal_maintenance_changes_send_only_email_even_with_a_verified_phone(): void
+    {
+        $this->customer->update(['phone' => '04121234567']);
+        $this->customer->forceFill([
+            'whatsapp_phone_verified_at' => now(), 'whatsapp_verified_phone' => '584121234567',
+        ])->save();
+        $order = MaintenanceOrder::create([
+            ...$this->payload('completed'), 'company_id' => null, 'origin' => 'customer', 'order_number' => 'PERSONAL-TEST',
+        ]);
+        Queue::fake([SendCustomerNotification::class]);
+        Mail::fake();
+
+        $order->update(['customer_notes' => 'Nota personal actualizada']);
+
+        Queue::assertPushed(SendCustomerNotification::class, 1);
+        Queue::assertPushedOn('notifications-email', SendCustomerNotification::class);
+        $this->deliverMaintenanceEmails();
+        Mail::assertSent(CustomerEventMail::class, fn ($mail) => $mail->heading === 'Mantenimiento actualizado'
+            && $mail->hasTo('ana@example.com') && $mail->cc === []);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_maintenance_deletion_sends_one_email_using_a_snapshot(bool $force): void
+    {
+        $order = $this->createOrder();
+        Mail::fake();
+
+        if ($force) {
+            $order->forceDelete();
+            $this->assertDatabaseMissing('maintenance_orders', ['id' => $order->id]);
+        } else {
+            $order->delete();
+            $this->assertSoftDeleted($order);
+        }
+
+        Queue::assertPushed(SendCustomerNotification::class, 1);
+        $this->deliverMaintenanceEmails();
+        Mail::assertSentCount(1);
+        Mail::assertSent(CustomerEventMail::class, function ($mail): bool {
+            $mail->assertSeeInHtml('Toyota RAV4 (A123456)')->assertSeeInText('Cambio de aceite');
+
+            return $mail->heading === 'Mantenimiento eliminado' && $mail->hasTo('ana@example.com');
+        });
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_maintenance_update_or_delete_rollback_discards_the_email(bool $delete): void
+    {
+        $order = $this->createOrder();
+        DB::beginTransaction();
+
+        if ($delete) {
+            $order->delete();
+        } else {
+            $order->update(['customer_notes' => 'Cambio que debe revertirse']);
+        }
+        Queue::assertNothingPushed();
+        DB::rollBack();
+
+        Queue::assertNothingPushed();
+        $this->assertDatabaseHas('maintenance_orders', [
+            'id' => $order->id, 'deleted_at' => null, 'customer_notes' => null,
+        ]);
     }
 
     #[TestWith(['mechanic'])]
@@ -148,6 +248,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
         $this->actingAs($staff)->post(route('maintenance-orders.store'), $this->payload())
             ->assertSessionHasNoErrors()->assertSessionHas('success');
 
+        $this->deliverMaintenanceEmails();
         Mail::assertSent(MaintenanceOrderNotificationMail::class, fn ($mail) => $mail->hasTo('ana@example.com')
             && $mail->hasCc('admin@example.com') && ! $mail->hasCc($staff->email));
     }
@@ -165,6 +266,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
         $this->actingAs($this->admin)->post(route('maintenance-orders.store'), $this->payload())
             ->assertSessionMissing('warning');
 
+        $this->deliverMaintenanceEmails();
         Mail::assertSentCount(1);
         Mail::assertSent(MaintenanceOrderNotificationMail::class, function ($mail) {
             $this->assertCount(1, $mail->to);
@@ -196,8 +298,9 @@ class MaintenanceOrderNotificationsTest extends TestCase
         Mail::fake();
 
         $this->actingAs($this->admin)->post(route('maintenance-orders.store'), $this->payload())
-            ->assertSessionHas('warning', 'Se envió el correo al propietario, pero sin copia: la empresa no tiene un administrador activo con email válido.');
+            ->assertSessionHas('warning', 'La notificación quedó programada para el propietario, pero sin copia: la empresa no tiene un administrador activo con email válido.');
 
+        $this->deliverMaintenanceEmails();
         Mail::assertSent(MaintenanceOrderNotificationMail::class, fn ($mail) => $mail->hasTo('ana@example.com') && $mail->cc === []);
     }
 
@@ -207,7 +310,7 @@ class MaintenanceOrderNotificationsTest extends TestCase
     {
         $order = $updating ? $this->createOrder() : null;
         $transactionLevel = DB::transactionLevel();
-        Exceptions::fake();
+        Log::spy();
         $pending = Mockery::mock(PendingMail::class);
         Mail::shouldReceive('to')->once()->with('ana@example.com')->andReturn($pending);
         $pending->shouldReceive('cc')->once()->with(['admin@example.com'])->andReturnSelf();
@@ -225,9 +328,13 @@ class MaintenanceOrderNotificationsTest extends TestCase
 
         $response->assertRedirect(route('maintenance-orders.show', MaintenanceOrder::sole()))
             ->assertSessionHas('success')
-            ->assertSessionHas('warning', 'El mantenimiento quedó guardado, pero no se pudo enviar el correo. Revisa la configuración del servicio de correo; el cliente podría no haber recibido la notificación.');
+            ->assertSessionMissing('warning');
+        $this->deliverMaintenanceEmails();
         $this->assertDatabaseHas('maintenance_orders', ['status' => 'completed']);
-        Exceptions::assertReported(TransportException::class);
+        Log::shouldHaveReceived('error')->once()->with('Customer notification', [
+            'event' => $updating ? 'maintenance_status_changed' : 'maintenance_created',
+            'user_id' => null, 'channel' => 'email', 'status' => 'error', 'error_code' => 'delivery_failed',
+        ]);
     }
 
     public function test_invalid_initial_status_does_not_save_or_send(): void
@@ -245,6 +352,10 @@ class MaintenanceOrderNotificationsTest extends TestCase
     {
         $order = $this->createOrder();
         $company = Company::create(['name' => 'Otro taller', 'slug' => 'otro-taller', 'status' => 'active']);
+        $company->subscriptions()->create([
+            'subscription_plan_id' => $this->company->currentSubscription->subscription_plan_id,
+            'status' => 'active', 'starts_at' => now()->toDateString(),
+        ]);
         $admin = User::factory()->create(['company_id' => $company->id, 'role' => 'company_admin', 'is_active' => true]);
         Mail::fake();
 
@@ -255,8 +366,9 @@ class MaintenanceOrderNotificationsTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_personal_maintenance_creation_and_changes_do_not_notify_workshop(): void
+    public function test_personal_maintenance_notifies_only_customer_and_cannot_be_modified_by_workshop(): void
     {
+        $this->customer->update(['fleet_trial_started_at' => now()]);
         $client = User::factory()->create([
             'company_id' => $this->company->id,
             'customer_id' => $this->customer->id,
@@ -272,10 +384,12 @@ class MaintenanceOrderNotificationsTest extends TestCase
         $order = MaintenanceOrder::sole();
         $this->assertSame('customer', $order->origin);
         $this->actingAs($this->admin)->put(route('maintenance-orders.update', $order), $this->payload('cancelled'))
-            ->assertRedirect(route('maintenance-orders.show', $order));
+            ->assertForbidden();
 
-        $this->assertSame('cancelled', $order->fresh()->status);
-        Mail::assertNothingSent();
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->deliverMaintenanceEmails();
+        Mail::assertSentCount(1);
+        Mail::assertSent(CustomerEventMail::class, fn ($mail) => $mail->hasTo('ana@example.com') && $mail->cc === []);
     }
 
     #[TestWith(['open', 'Abierta', 'Tu mantenimiento está registrado.'])]
@@ -314,8 +428,8 @@ class MaintenanceOrderNotificationsTest extends TestCase
     private function payload(string $status = 'open'): array
     {
         return [
-            'customer_id' => $this->customer->id,
-            'vehicle_id' => $this->vehicle->id,
+            'customer_id' => (string) $this->customer->id,
+            'vehicle_id' => (string) $this->vehicle->id,
             'maintenance_type' => 'preventive',
             'service_name_snapshot' => 'Cambio de aceite',
             'service_date' => '2026-10-24',
@@ -323,6 +437,18 @@ class MaintenanceOrderNotificationsTest extends TestCase
             'status' => $status,
             'technical_notes' => 'Nota interna confidencial',
         ];
+    }
+
+    private function deliverMaintenanceEmails(): void
+    {
+        foreach (Queue::pushed(SendCustomerNotification::class) as $job) {
+            $id = spl_object_id($job);
+            if (($job->event instanceof MaintenanceCreated || $job->event instanceof MaintenanceChanged)
+                && $job->channel === 'email' && ! isset($this->handledJobs[$id])) {
+                $this->handledJobs[$id] = true;
+                $job->handle(app(CustomerNotificationService::class));
+            }
+        }
     }
 
     private function createOrder(string $status = 'open'): MaintenanceOrder

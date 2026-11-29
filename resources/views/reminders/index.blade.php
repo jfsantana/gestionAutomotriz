@@ -190,7 +190,7 @@
                             </form>
                             @if($order->reminder_sent_at)
                                 <small class="d-block text-muted mt-1">
-                                    Último envío: {{ $order->reminder_sent_at->copy()->timezone(\App\Services\MaintenanceReminderNotificationService::TIMEZONE)->format('d/m/Y H:i') }} (Caracas)
+                                    Última solicitud: {{ $order->reminder_sent_at->copy()->timezone(\App\Services\MaintenanceReminderNotificationService::TIMEZONE)->format('d/m/Y H:i') }} (Caracas)
                                 </small>
                             @endif
                         @endcan
@@ -301,7 +301,7 @@
                                         </form>
                                         @if($order->reminder_sent_at)
                                             <small class="d-block text-muted mt-1">
-                                                Último envío: {{ $order->reminder_sent_at->copy()->timezone(\App\Services\MaintenanceReminderNotificationService::TIMEZONE)->format('d/m/Y H:i') }} (Caracas)
+                                                Última solicitud: {{ $order->reminder_sent_at->copy()->timezone(\App\Services\MaintenanceReminderNotificationService::TIMEZONE)->format('d/m/Y H:i') }} (Caracas)
                                             </small>
                                         @endif
                                     @endcan

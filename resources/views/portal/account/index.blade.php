@@ -37,10 +37,23 @@
 
                     <div class="mb-3">
                         <label for="phone" class="form-label fw-semibold small">Teléfono / Celular</label>
-                        <input type="text" class="form-control @error('phone') is-invalid @enderror" id="phone" name="phone" value="{{ old('phone', $customer?->phone) }}">
-                        @error('phone')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
+                        <div class="d-flex flex-wrap align-items-start gap-2">
+                            <div style="flex: 1 1 180px; min-width: 0;">
+                                <x-venezuelan-mobile-input :value="old('phone', $customer?->phone)" />
+                            </div>
+                            @can('verify-whatsapp-phone')
+                                <a href="{{ route('portal.whatsapp.show') }}" class="btn {{ $customer?->hasVerifiedWhatsAppPhone() ? 'btn-outline-success' : 'btn-success' }} text-nowrap">
+                                    {{ $customer?->hasVerifiedWhatsAppPhone() ? 'Ver verificación' : 'Verificar WhatsApp' }}
+                                </a>
+                            @endcan
+                        </div>
+                        @can('verify-whatsapp-phone')
+                            <div class="mt-2">
+                                <span class="badge {{ $customer?->hasVerifiedWhatsAppPhone() ? 'bg-success' : 'bg-warning text-dark' }}">
+                                    {{ $customer?->hasVerifiedWhatsAppPhone() ? 'WhatsApp verificado' : 'WhatsApp sin verificar' }}
+                                </span>
+                            </div>
+                        @endcan
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-sm px-3 fw-bold">Actualizar Datos</button>

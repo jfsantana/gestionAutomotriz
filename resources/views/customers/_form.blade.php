@@ -45,17 +45,7 @@
 
     <div class="col-md-6">
         <label for="phone" class="form-label fw-semibold">Teléfono / Celular</label>
-        <input 
-            type="text" 
-            class="form-control @error('phone') is-invalid @enderror" 
-            id="phone" 
-            name="phone" 
-            value="{{ old('phone', $customer->phone) }}" 
-            placeholder="Ej. 809-555-7890"
-        >
-        @error('phone')
-            <div class="invalid-feedback">{{ $message }}</div>
-        @enderror
+        <x-venezuelan-mobile-input :value="old('phone', $customer->phone)" />
     </div>
 
     <div class="col-md-6">

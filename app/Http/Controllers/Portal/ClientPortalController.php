@@ -10,7 +10,9 @@ use App\Domain\Vehicles\Models\Vehicle;
 use App\Domain\Vehicles\Models\VehicleBrand;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\VenezuelanMobilePhone;
 use App\Services\CustomerWorkshopRelationshipService;
+use App\Services\MaintenanceOrderNotificationService;
 use App\Services\MaintenanceReminderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -395,7 +397,7 @@ class ClientPortalController extends Controller
         return view('portal.maintenance.create_personal', compact('customer', 'vehicles'));
     }
 
-    public function storePersonalMaintenance(Request $request): RedirectResponse
+    public function storePersonalMaintenance(Request $request, MaintenanceOrderNotificationService $notifications): RedirectResponse
     {
         $customer = $request->user()->customer;
         $accessRedirect = $this->redirectIfFleetAccessExpired($customer);
@@ -437,6 +439,8 @@ class ClientPortalController extends Controller
             $vehicle->update(['current_mileage' => $data['current_mileage']]);
         }
 
+        $notifications->send($order);
+
         return redirect()->route('portal.maintenance.index')
             ->with('success', 'Registro personal de mantenimiento guardado exitosamente.');
     }
@@ -457,18 +461,20 @@ class ClientPortalController extends Controller
     public function updateAccount(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $customer = $user->customer;
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:50'],
+            'phone' => ['nullable', 'string', 'max:50', new VenezuelanMobilePhone],
         ]);
 
-        $user->update(['name' => $data['name']]);
-        $customer?->update([
-            'full_name' => $data['name'],
-            'phone' => $data['phone'] ?? null,
-        ]);
+        DB::transaction(function () use ($user, $data): void {
+            $customer = $user->customer()->lockForUpdate()->first();
+            $user->update(['name' => $data['name']]);
+            $customer?->update([
+                'full_name' => $data['name'],
+                'phone' => $data['phone'] ?? null,
+            ]);
+        });
 
         return back()->with('success', 'Datos personales actualizados correctamente.');
     }

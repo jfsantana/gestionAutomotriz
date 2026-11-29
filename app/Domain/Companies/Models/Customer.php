@@ -5,6 +5,7 @@ namespace App\Domain\Companies\Models;
 use App\Domain\Billing\Models\CustomerPayment;
 use App\Domain\Vehicles\Models\Vehicle;
 use App\Models\User;
+use App\Rules\VenezuelanMobilePhone;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,11 @@ class Customer extends Model
      * @var string
      */
     protected $table = 'customers';
+
+    protected $hidden = [
+        'whatsapp_otp_hash', 'whatsapp_otp_phone', 'whatsapp_otp_expires_at',
+        'whatsapp_otp_sent_at', 'whatsapp_otp_attempts',
+    ];
 
     /**
      * Default values available before the model is persisted.
@@ -70,7 +76,51 @@ class Customer extends Model
             'vehicle_limit' => 'integer',
             'fleet_expires_at' => 'datetime',
             'fleet_trial_started_at' => 'datetime',
+            'whatsapp_phone_verified_at' => 'datetime',
+            'whatsapp_otp_expires_at' => 'datetime',
+            'whatsapp_otp_sent_at' => 'datetime',
+            'whatsapp_otp_attempts' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Customer $customer): void {
+            if (! $customer->isDirty('phone')) {
+                return;
+            }
+
+            $original = (string) $customer->getOriginal('phone');
+            $phone = (string) $customer->phone;
+            $normalized = VenezuelanMobilePhone::normalize($phone);
+            if ($normalized !== null) {
+                $customer->phone = $normalized;
+            }
+
+            if ($customer->exists
+                && (VenezuelanMobilePhone::normalize($original) ?? $original) !== ($normalized ?? $phone)) {
+                $customer->forceFill(['whatsapp_phone_verified_at' => null, 'whatsapp_verified_phone' => null]);
+                $customer->clearWhatsAppOtp();
+            }
+        });
+    }
+
+    public function hasVerifiedWhatsAppPhone(): bool
+    {
+        $phone = VenezuelanMobilePhone::normalize((string) $this->phone);
+
+        return $phone !== null && $this->whatsapp_phone_verified_at !== null
+            && $this->whatsapp_verified_phone === $phone;
+    }
+
+    public function clearWhatsAppOtp(): void
+    {
+        $this->forceFill([
+            'whatsapp_otp_hash' => null,
+            'whatsapp_otp_phone' => null,
+            'whatsapp_otp_expires_at' => null,
+            'whatsapp_otp_attempts' => 0,
+        ]);
     }
 
     /**

@@ -6,13 +6,12 @@ use App\Domain\Maintenance\Models\MaintenanceOrder;
 use App\Services\MaintenanceReminderNotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class SendMaintenanceReminders extends Command
 {
     protected $signature = 'maintenance:send-reminders {--company= : ID de la empresa (opcional)}';
 
-    protected $description = 'Envía recordatorios dos días antes del vencimiento, una vez al día por mantenimiento.';
+    protected $description = 'Programa recordatorios dos días antes del vencimiento, una vez al día por mantenimiento.';
 
     public function handle(MaintenanceReminderNotificationService $notifications): int
     {
@@ -47,14 +46,11 @@ class SendMaintenanceReminders extends Command
                     } catch (ValidationException $exception) {
                         $failed++;
                         $this->error("Orden #{$order->id}: ".implode(' ', $exception->errors()['reminder']));
-                    } catch (TransportExceptionInterface $exception) {
-                        $failed++;
-                        $this->error("Orden #{$order->id}: ".MaintenanceReminderNotificationService::DELIVERY_ERROR);
                     }
                 }
             });
 
-        $this->info("Enviados: {$sent} | Omitidos: {$skipped} | Fallidos: {$failed}");
+        $this->info("Programados: {$sent} | Omitidos: {$skipped} | Fallidos: {$failed}");
 
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }

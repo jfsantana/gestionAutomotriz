@@ -46,4 +46,19 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL').'/auth/google/callback'),
     ],
 
+    'whatsapp' => [
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'token' => env('WHATSAPP_TOKEN'),
+        'api_version' => env('WHATSAPP_API_VERSION', 'v25.0'),
+        'authentication_template' => env('WHATSAPP_AUTH_TEMPLATE'),
+        'language' => env('WHATSAPP_AUTH_LANGUAGE', 'es'),
+        'notification_language' => env('WHATSAPP_TPL_LANG', 'es_MX'),
+        'templates' => [
+            'account_changed' => env('WHATSAPP_TPL_CAMBIO_CUENTA'),
+            'maintenance_created' => env('WHATSAPP_TPL_NUEVO_MANT'),
+            'maintenance_reminder' => env('WHATSAPP_TPL_RECORDATORIO_MANT'),
+            'subscription_expiring' => env('WHATSAPP_TPL_VENCIMIENTO_SUSC'),
+        ],
+    ],
+
 ];

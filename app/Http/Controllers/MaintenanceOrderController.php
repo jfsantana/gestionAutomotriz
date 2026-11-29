@@ -203,7 +203,6 @@ class MaintenanceOrderController extends Controller
         $this->authorizeOrderAccess($request->user(), $maintenance_order);
 
         $data = $request->validated();
-        $previousStatus = $maintenance_order->status;
 
         if ($data['status'] === 'completed' && ! $maintenance_order->completed_at) {
             $data['completed_at'] = now();
@@ -235,7 +234,7 @@ class MaintenanceOrderController extends Controller
         });
 
         $warning = $maintenance_order->wasChanged('status')
-            ? $this->notificationService->send($maintenance_order, $previousStatus)
+            ? $this->notificationService->warning($maintenance_order)
             : null;
 
         $response = redirect()

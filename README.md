@@ -13,6 +13,8 @@ Aplicación web multiempresa para gestionar clientes, vehículos, servicios, ór
 - [Tecnologías y requisitos](#tecnologías-y-requisitos)
 - [Instalación local](#instalación-local)
 - [Correo y tareas programadas](#correo-y-tareas-programadas)
+- [Verificación de WhatsApp](#verificación-de-whatsapp)
+- [Notificaciones multicanal](#notificaciones-multicanal)
 - [Integridad y operaciones sensibles](#integridad-y-operaciones-sensibles)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Pruebas y mantenimiento](#pruebas-y-mantenimiento)
@@ -52,9 +54,81 @@ Aplicación web multiempresa para gestionar clientes, vehículos, servicios, ór
 
 El acceso depende también del estado del usuario, de la empresa/suscripción y de la aceptación de políticas.
 
+En el login, **¿Olvidaste tu contraseña?** permite solicitar un enlace de recuperación por correo para cualquier rol. El enlace vence a los 60 minutos y solo puede usarse una vez; al restablecer la contraseña debes iniciar sesión nuevamente. La recuperación no reactiva cuentas suspendidas ni modifica su verificación de correo. Se usa el correo existente, independientemente de WhatsApp, y se limita la frecuencia de solicitudes sin revelar si una dirección está registrada.
+
 La relación operativa es **Empresa → Cliente → Vehículos → Mantenimientos**. Las consultas operativas comprueban la coherencia de estas asociaciones. Un cliente no accede al panel del taller y el personal sin una empresa válida no obtiene acceso global.
 
 **Excepción importante:** el envío manual de recordatorios por correo corresponde únicamente al administrador activo de la empresa propietaria. No está habilitado para superadministradores, mecánicos ni clientes.
+
+## Verificación de WhatsApp
+
+Todos los clientes del portal, nuevos o existentes y con o sin taller, pueden verificar su número desde **Verificar WhatsApp** o con el botón junto al teléfono en **Mi Cuenta y Clave**. En pantallas estrechas, el botón se acomoda debajo del teléfono. El portal sigue disponible sin esta verificación. El teléfono es opcional en el registro; cuando se informa, debe ser un móvil venezolano: `58` + `412/414/424/416/426/422` + siete dígitos. Se admiten formatos nacionales (`0412…`) e internacionales (`+58412…`), espacios, paréntesis y guiones, guardando el número como `58412…`. Los datos antiguos no se verifican ni se corrigen automáticamente.
+
+Configuración privada en el archivo local de entorno:
+
+```dotenv
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_TOKEN=
+WHATSAPP_API_VERSION=v25.0
+WHATSAPP_AUTH_TEMPLATE=
+WHATSAPP_AUTH_LANGUAGE=es
+```
+
+`WHATSAPP_AUTH_TEMPLATE` debe ser el nombre exacto de una plantilla **Authentication** aprobada por Meta, con botón **Copy code**. El idioma debe coincidir con el aprobado (por ejemplo, `es` o `en_US`). `hello_world` no sirve para verificar códigos. Sin estos datos, la pantalla informa que el envío está pendiente y el servidor lo rechaza explícitamente.
+
+Antes de usar la nueva pantalla, aplica la migración que agrega los campos de verificación a clientes, conservando los registros existentes. Después de configurar el entorno, actualiza la caché de configuración:
+
+```powershell
+php artisan migrate
+php artisan config:cache
+```
+
+El código tiene seis dígitos, vence a los cinco minutos y permite cinco intentos. Se requieren autorización explícita para recibir el OTP, 60 segundos entre envíos y un máximo de tres solicitudes por usuario cada diez minutos. La confirmación admite diez solicitudes por minuto. Los límites de envío y confirmación usan contadores independientes. Se guarda únicamente el hash del código, no se expone al serializar el cliente ni se conserva como entrada anterior de sesión.
+
+La API Graph usa TLS, tiempos máximos de conexión y respuesta, y no reintenta automáticamente el POST. Un mensaje aceptado por Meta no acredita su entrega ni la titularidad: solo confirmar el código habilita `Customer::hasVerifiedWhatsAppPhone()`. Cambiar el número invalida la verificación y el código pendiente, pero conserva el intervalo mínimo entre envíos; cambiar únicamente el formato no elimina la verificación.
+
+El OTP solo verifica la titularidad; las notificaciones transaccionales se describen en la Fase 2. La autorización del OTP no es consentimiento de marketing. No registres tokens, códigos, números ni respuestas completas en herramientas de observabilidad. Las pruebas utilizan HTTP simulado, sin mensajes reales. Revertir la migración elimina los datos de verificación, por lo que en entornos compartidos se recomienda una corrección hacia adelante.
+
+## Notificaciones multicanal
+
+`CustomerNotificationService` centraliza los eventos mediante DTOs tipados. Programa un trabajo por canal **después del commit**, en las colas `notifications-email` y `notifications-whatsapp` de la conexión `database`, aunque las demás tareas de la aplicación sigan usando `sync`. SMTP y Meta nunca se ejecutan dentro de las operaciones de guardar perfil, vehículo o mantenimiento. Los trabajos se procesan independientemente y en paralelo mediante dos workers.
+
+- Perfil del cliente y vehículos: creación, modificación, baja lógica, eliminación definitiva y reactivación. Se conserva una descripción del vehículo antes de eliminarlo.
+- Creación de mantenimientos de taller o personales: para taller se conservan los correos existentes y las copias a administradores activos. Los cambios de estado conservan su correo, sin reutilizar la plantilla de creación de WhatsApp.
+- Modificación y eliminación individual de mantenimientos: Email, conservando una descripción antes de borrar. Los cambios de estado del taller no generan un segundo correo adicional. No se agregan permisos ni pantallas de edición/eliminación; los borrados masivos de historiales al dar de baja un vehículo quedan cubiertos por el aviso del vehículo, sin generar un correo por cada orden.
+- Recordatorios: se mantienen los criterios y permisos existentes, con selección automática dos días antes. Una dirección de correo inválida falla únicamente en Email, no bloquea WhatsApp verificado.
+- Suscripciones: clientes Propietario de Flota y administradores activos del taller, tres días antes y el día del vencimiento. Solo se notifica la suscripción más reciente del taller. Un administrador sin cliente asociado y verificación OTP recibe solo Email.
+
+Las notificaciones de mantenimiento usan la clave primaria entera del cliente asociado a la orden, incluso cuando los identificadores enviados desde el formulario llegan como texto.
+
+Email se programa siempre; WhatsApp se omite sin error si el número no está verificado. Se vuelve a comprobar la verificación al ejecutar el trabajo, vinculada al mismo teléfono, para no enviar a números cambiados después de encolar. La Fase 1 continúa invalidando la verificación antes de notificar los cambios de teléfono; no se duplica el OTP ni se modifica su botón.
+
+Configuración privada, con nombres e idioma exactos de las plantillas aprobadas:
+
+```dotenv
+WHATSAPP_TPL_LANG=es_MX
+WHATSAPP_TPL_CAMBIO_CUENTA=
+WHATSAPP_TPL_NUEVO_MANT=
+WHATSAPP_TPL_RECORDATORIO_MANT=
+WHATSAPP_TPL_VENCIMIENTO_SUSC=
+```
+
+Todas las peticiones son `type: template`, con parámetros de texto del body en el orden solicitado para cada evento. Se comparten las credenciales y el cliente Graph del OTP; las notificaciones usan un timeout máximo de **8 segundos**, TLS y sin reintento automático. Los parámetros reemplazan saltos de línea y tabulaciones, colapsan espacios y usan `N/A` si quedan vacíos. El idioma de notificaciones es independiente de `WHATSAPP_AUTH_LANGUAGE`.
+
+Inicia estos comandos en procesos distintos y mantenlos activos mediante el supervisor de procesos de tu servidor:
+
+```powershell
+php artisan queue:work database --queue=notifications-email --tries=1 --timeout=30
+php artisan queue:work database --queue=notifications-whatsapp --tries=1 --timeout=30
+```
+
+Se requieren las tablas estándar `jobs` y `cache`; los contadores de idempotencia usan la caché compartida `database`, no la caché en memoria de cada proceso. No se instala un nuevo proveedor ni se crean tablas adicionales. Reinicia los workers y actualiza `config:cache` al desplegar cambios. Sin workers, los avisos permanecen pendientes; no se envían sincrónicamente como alternativa.
+
+Si Meta todavía no ha aprobado las plantillas, puedes mantener activo únicamente el worker de `notifications-email`: el correo no depende del worker de WhatsApp. En localhost, el worker debe seguir ejecutándose mientras pruebas; al reiniciar el equipo debes iniciarlo de nuevo.
+
+El scheduler ejecuta `notifications:subscription-expiry` a las 08:05 de Caracas y mantiene `maintenance:send-reminders` a las 08:00. Los recordatorios y vencimientos tienen deduplicación atómica por evento, destinatario, canal y día de Caracas, tanto al encolar como al procesar. La identidad del cliente permanece estable si posteriormente se crea su usuario del portal. Se realiza como máximo un intento por canal al día: no hay reintentos automáticos tras una respuesta incierta, para evitar cobros o mensajes duplicados. `reminder_sent_at` registra ahora la solicitud encolada, no la entrega confirmada; los avisos de interfaz hablan de solicitudes/programación.
+
+Los logs de este servicio contienen únicamente evento, ID de usuario (nulo si el cliente no tiene acceso al portal), canal, estado y código de error seguro. No contienen tokens, cabeceras, teléfonos, parámetros ni respuestas completas. “Éxito” significa aceptación del envío por el canal, no recepción en el dispositivo o bandeja de entrada. Los fallos de entrega o de encolado quedan explícitos en logs y no revierten los datos de la operación principal.
 
 ## Tecnologías y requisitos
 

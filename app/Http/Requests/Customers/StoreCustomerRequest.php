@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Customers;
 
+use App\Rules\VenezuelanMobilePhone;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,20 +15,21 @@ class StoreCustomerRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
+
         return $user && in_array($user->role, ['super_admin', 'company_admin'], true);
     }
 
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         $rules = [
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:50'],
+            'phone' => ['nullable', 'string', 'max:50', new VenezuelanMobilePhone],
             'document_type' => ['nullable', 'string', 'max:30'],
             'document_number' => ['nullable', 'string', 'max:50'],
             'customer_type' => ['required', 'string', Rule::in(['individual', 'fleet_owner'])],

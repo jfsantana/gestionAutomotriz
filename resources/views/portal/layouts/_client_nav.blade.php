@@ -15,6 +15,11 @@
     <a href="{{ route('portal.account') }}" class="client-nav-link {{ request()->routeIs('portal.account') ? 'active' : '' }}">
         <x-section-icon name="account" class="client-nav-icon" /> Mi Cuenta y Clave
     </a>
+    @can('verify-whatsapp-phone')
+        <a href="{{ route('portal.whatsapp.show') }}" class="client-nav-link {{ request()->routeIs('portal.whatsapp.*') ? 'active' : '' }}">
+            <x-section-icon name="account" class="client-nav-icon" /> Verificar WhatsApp
+        </a>
+    @endcan
 </nav>
 
 {{-- ENLACE FIJO A LAS POLÍTICAS Y CONDICIONES ACEPTADAS --}}

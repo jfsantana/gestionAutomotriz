@@ -7,17 +7,21 @@ use App\Domain\Companies\Models\Company;
 use App\Domain\Companies\Models\Customer;
 use App\Domain\Maintenance\Models\MaintenanceOrder;
 use App\Domain\Vehicles\Models\Vehicle;
+use App\Jobs\SendCustomerNotification;
 use App\Mail\MaintenanceReminderMail;
 use App\Models\User;
+use App\Services\CustomerNotificationService;
 use App\Services\MaintenanceReminderNotificationService;
+use App\Services\Notifications\MaintenanceReminder;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Mockery;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -35,6 +39,8 @@ class MaintenanceReminderNotificationsTest extends TestCase
 
     protected User $admin;
 
+    private array $handledJobs = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -47,6 +53,10 @@ class MaintenanceReminderNotificationsTest extends TestCase
             'phone' => '0212-555-0100',
             'email' => 'taller@example.com',
             'address' => 'Avenida Principal',
+        ]);
+        $plan = SubscriptionPlan::create(['name' => 'Plan de notificaciones', 'slug' => 'notifications', 'monthly_price' => 10]);
+        $this->company->subscriptions()->create([
+            'subscription_plan_id' => $plan->id, 'status' => 'active', 'starts_at' => now()->toDateString(),
         ]);
         $this->customer = Customer::create([
             'company_id' => $this->company->id,
@@ -66,6 +76,7 @@ class MaintenanceReminderNotificationsTest extends TestCase
             'role' => 'company_admin',
             'is_active' => true,
         ]);
+        Queue::fake([SendCustomerNotification::class]);
     }
 
     public function test_automatic_delivery_selects_exactly_two_calendar_days_and_is_repeatable(): void
@@ -84,6 +95,7 @@ class MaintenanceReminderNotificationsTest extends TestCase
         $this->artisan('maintenance:send-reminders')->assertSuccessful();
         $this->artisan('maintenance:send-reminders')->assertSuccessful();
 
+        $this->deliverReminderEmails();
         Mail::assertSentCount(1);
         Mail::assertSent(MaintenanceReminderMail::class, fn ($mail) => $mail->order->id === $due->id
             && $mail->hasTo('ana@example.com') && $mail->cc === [] && $mail->bcc === []);
@@ -110,9 +122,10 @@ class MaintenanceReminderNotificationsTest extends TestCase
         }
 
         $this->post(route('reminders.send', $order))->assertSessionHas('info');
+        $this->deliverReminderEmails();
         Mail::assertSentCount(1);
         $this->get(route('reminders.index'))->assertOk()
-            ->assertSee('Último envío: 24/10/2026 08:00')
+            ->assertSee('Última solicitud: 24/10/2026 08:00')
             ->assertSee(MaintenanceReminderNotificationService::ALREADY_SENT);
     }
 
@@ -124,11 +137,13 @@ class MaintenanceReminderNotificationsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-10-25 03:59:00', 'UTC'));
         $this->post(route('reminders.send', $order))->assertSessionHas('success');
         $this->post(route('reminders.send', $order))->assertSessionHas('info');
+        $this->deliverReminderEmails();
         Mail::assertSentCount(1);
 
         $this->travelTo(Carbon::parse('2026-10-25 04:00:00', 'UTC'));
         $this->post(route('reminders.send', $order))->assertSessionHas('success');
 
+        $this->deliverReminderEmails();
         Mail::assertSentCount(2);
     }
 
@@ -141,12 +156,12 @@ class MaintenanceReminderNotificationsTest extends TestCase
 
         $this->artisan('maintenance:send-reminders')->assertSuccessful();
 
+        $this->deliverReminderEmails();
         Mail::assertSentCount(1);
         Mail::assertSent(MaintenanceReminderMail::class, fn ($mail) => $mail->order->id === $due->id);
     }
 
     #[TestWith(['mechanic'])]
-    #[TestWith(['customer'])]
     #[TestWith(['super_admin'])]
     #[TestWith(['company_admin', false])]
     public function test_disallowed_roles_and_inactive_admins_cannot_send(string $role, bool $active = true): void
@@ -156,6 +171,8 @@ class MaintenanceReminderNotificationsTest extends TestCase
         $user = User::factory()->create([
             'role' => $role,
             'company_id' => $this->company->id,
+            'customer_id' => $role === 'customer' ? $this->customer->id : null,
+            'account_status' => 'ACTIVE',
             'is_active' => $active,
         ]);
 
@@ -165,11 +182,31 @@ class MaintenanceReminderNotificationsTest extends TestCase
         $this->assertNull($order->fresh()->reminder_sent_at);
     }
 
+    public function test_customer_is_redirected_to_portal_without_sending_a_workshop_reminder(): void
+    {
+        Mail::fake();
+        $order = $this->order();
+        $user = User::factory()->create([
+            'role' => 'customer', 'customer_id' => $this->customer->id,
+            'company_id' => $this->company->id, 'is_active' => true, 'account_status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($user)->post(route('reminders.send', $order))->assertRedirect(route('portal.dashboard'));
+
+        Mail::assertNothingSent();
+        Queue::assertNothingPushed();
+        $this->assertNull($order->fresh()->reminder_sent_at);
+    }
+
     public function test_other_company_admin_cannot_send_or_see_the_action(): void
     {
         Mail::fake();
         $order = $this->order();
         $otherCompany = Company::create(['name' => 'Otro taller', 'slug' => 'otro', 'status' => 'active']);
+        $otherCompany->subscriptions()->create([
+            'subscription_plan_id' => $this->company->currentSubscription->subscription_plan_id,
+            'status' => 'active', 'starts_at' => now()->toDateString(),
+        ]);
         $otherAdmin = User::factory()->create(['role' => 'company_admin', 'company_id' => $otherCompany->id]);
 
         $this->assertFalse(Gate::forUser($otherAdmin)->allows('send-maintenance-reminder', $order));
@@ -203,7 +240,6 @@ class MaintenanceReminderNotificationsTest extends TestCase
 
     #[TestWith(['open', 'workshop', '2026-10-26', 15000])]
     #[TestWith(['cancelled', 'workshop', '2026-10-26', 15000])]
-    #[TestWith(['completed', 'customer', '2026-10-26', 15000])]
     #[TestWith(['completed', 'workshop', null, null])]
     public function test_manual_delivery_rejects_ineligible_orders(string $status, string $origin, ?string $date, ?int $mileage): void
     {
@@ -217,22 +253,37 @@ class MaintenanceReminderNotificationsTest extends TestCase
         $this->assertNull($order->fresh()->reminder_sent_at);
     }
 
+    public function test_personal_maintenance_cannot_be_notified_by_the_workshop(): void
+    {
+        Mail::fake();
+        $order = $this->order(['origin' => 'customer']);
+
+        $this->actingAs($this->admin)->post(route('reminders.send', $order))->assertForbidden();
+
+        Mail::assertNothingSent();
+        $this->assertNull($order->fresh()->reminder_sent_at);
+    }
+
     #[TestWith([null])]
     #[TestWith(['invalid-email'])]
-    public function test_invalid_email_is_visible_and_does_not_record_delivery(?string $email): void
+    public function test_invalid_email_is_isolated_to_delivery_and_does_not_block_scheduling(?string $email): void
     {
         Mail::fake();
         $order = $this->order();
         $this->customer->update(['email' => $email]);
-        $message = 'El cliente no tiene un email válido. Actualiza sus datos antes de enviar el recordatorio.';
+        Log::spy();
 
         $this->actingAs($this->admin)->post(route('reminders.send', $order))
-            ->assertSessionHasErrors(['reminder' => $message]);
-        $this->get(route('reminders.index'))->assertOk()->assertSee($message);
-        $this->artisan('maintenance:send-reminders')->assertFailed();
+            ->assertSessionHas('success')->assertSessionHasNoErrors();
+        $this->artisan('maintenance:send-reminders')->assertSuccessful();
+        $this->deliverReminderEmails();
 
         Mail::assertNothingSent();
-        $this->assertNull($order->fresh()->reminder_sent_at);
+        $this->assertNotNull($order->fresh()->reminder_sent_at);
+        Log::shouldHaveReceived('error')->once()->with('Customer notification', [
+            'event' => 'maintenance_reminder', 'user_id' => null, 'channel' => 'email',
+            'status' => 'error', 'error_code' => 'delivery_failed',
+        ]);
     }
 
     #[TestWith(['vehicle_deleted'])]
@@ -262,45 +313,47 @@ class MaintenanceReminderNotificationsTest extends TestCase
         $this->assertNull($order->fresh()->reminder_sent_at);
     }
 
-    public function test_transport_failure_is_reported_without_success_and_can_be_retried(): void
+    public function test_transport_failure_is_logged_after_scheduling_and_is_not_retried_the_same_day(): void
     {
         $order = $this->order();
-        Exceptions::fake();
-        $mailManager = Mail::getFacadeRoot();
+        Log::spy();
         $exception = new TransportException('SMTP unavailable');
         $pending = Mockery::mock(PendingMail::class);
         Mail::shouldReceive('to')->once()->with('ana@example.com')->andReturn($pending);
+        $pending->shouldReceive('cc')->once()->with([])->andReturnSelf();
         $pending->shouldReceive('send')->once()->with(Mockery::type(MaintenanceReminderMail::class))->andThrow($exception);
 
         $this->actingAs($this->admin)->post(route('reminders.send', $order))
-            ->assertSessionHas('error', MaintenanceReminderNotificationService::DELIVERY_ERROR)
-            ->assertSessionMissing('success');
+            ->assertSessionHas('success');
+        $this->deliverReminderEmails();
 
-        Exceptions::assertReported(fn (TransportException $reported) => $reported === $exception);
-        $this->assertNull($order->fresh()->reminder_sent_at);
-        Mail::swap($mailManager);
-        Mail::fake();
-        $this->post(route('reminders.send', $order))->assertSessionHas('success');
-        Mail::assertSentCount(1);
+        Log::shouldHaveReceived('error')->once()->with('Customer notification', [
+            'event' => 'maintenance_reminder', 'user_id' => null, 'channel' => 'email',
+            'status' => 'error', 'error_code' => 'delivery_failed',
+        ]);
+        $this->post(route('reminders.send', $order))->assertSessionHas('info');
+        Queue::assertPushed(SendCustomerNotification::class, 1);
         $this->assertNotNull($order->fresh()->reminder_sent_at);
     }
 
-    public function test_command_continues_after_transport_failure_and_returns_failure(): void
+    public function test_command_schedules_all_orders_and_delivery_continues_after_one_transport_failure(): void
     {
         $first = $this->order();
         $second = $this->order();
-        Exceptions::fake();
+        Log::spy();
         $pending = Mockery::mock(PendingMail::class);
         Mail::shouldReceive('to')->twice()->andReturn($pending);
+        $pending->shouldReceive('cc')->twice()->with([])->andReturnSelf();
         $pending->shouldReceive('send')->once()->ordered()->andThrow(new TransportException('SMTP unavailable'));
         $pending->shouldReceive('send')->once()->ordered()->andReturnNull();
 
         $this->artisan('maintenance:send-reminders')
-            ->expectsOutput('Enviados: 1 | Omitidos: 0 | Fallidos: 1')->assertFailed();
+            ->expectsOutput('Programados: 2 | Omitidos: 0 | Fallidos: 0')->assertSuccessful();
+        $this->deliverReminderEmails();
 
-        $this->assertNull($first->fresh()->reminder_sent_at);
+        $this->assertNotNull($first->fresh()->reminder_sent_at);
         $this->assertNotNull($second->fresh()->reminder_sent_at);
-        Exceptions::assertReported(TransportException::class);
+        Log::shouldHaveReceived('error')->once();
     }
 
     public function test_company_option_limits_delivery_and_rejects_invalid_input(): void
@@ -312,6 +365,7 @@ class MaintenanceReminderNotificationsTest extends TestCase
         Mail::assertNothingSent();
         $this->artisan('maintenance:send-reminders', ['--company' => 'not-an-id'])->assertFailed();
         $this->artisan('maintenance:send-reminders', ['--company' => $this->company->id])->assertSuccessful();
+        $this->deliverReminderEmails();
         Mail::assertSentCount(1);
         $this->assertNotNull($order->fresh()->reminder_sent_at);
     }
@@ -342,6 +396,7 @@ class MaintenanceReminderNotificationsTest extends TestCase
 
         $this->artisan('maintenance:send-reminders')->assertSuccessful();
 
+        $this->deliverReminderEmails();
         Mail::assertSentCount(1);
     }
 
@@ -380,6 +435,7 @@ class MaintenanceReminderNotificationsTest extends TestCase
                 ->assertSessionHas('success');
         }
 
+        $this->deliverReminderEmails();
         Mail::assertSentCount(2);
     }
 
@@ -426,5 +482,16 @@ class MaintenanceReminderNotificationsTest extends TestCase
             'origin' => 'workshop',
             ...$attributes,
         ]);
+    }
+
+    private function deliverReminderEmails(): void
+    {
+        foreach (Queue::pushed(SendCustomerNotification::class) as $job) {
+            $id = spl_object_id($job);
+            if ($job->event instanceof MaintenanceReminder && $job->channel === 'email' && ! isset($this->handledJobs[$id])) {
+                $this->handledJobs[$id] = true;
+                $job->handle(app(CustomerNotificationService::class));
+            }
+        }
     }
 }

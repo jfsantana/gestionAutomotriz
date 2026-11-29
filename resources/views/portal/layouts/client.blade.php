@@ -175,6 +175,15 @@
                 <p class="small text-muted">Registra tu primer vehículo dentro de 72 horas desde el registro para evitar la suspensión preventiva de tu cuenta. Si necesitas ayuda, contacta a AutoBitácora.</p>
             @endif
 
+            @can('verify-whatsapp-phone')
+                @if(! auth()->user()->customer?->hasVerifiedWhatsAppPhone() && ! request()->routeIs('portal.whatsapp.*'))
+                    <div class="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center gap-2" role="alert">
+                        <span class="flex-grow-1">Verifica tu teléfono para habilitar WhatsApp. Mientras tanto, puedes seguir usando el portal normalmente.</span>
+                        <a href="{{ route('portal.whatsapp.show') }}" class="btn btn-outline-dark btn-sm flex-shrink-0">Verificar WhatsApp</a>
+                    </div>
+                @endif
+            @endcan
+
             @yield('content')
         </main>
     </div>
