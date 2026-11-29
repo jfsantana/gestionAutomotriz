@@ -32,6 +32,12 @@ class AppServiceProvider extends ServiceProvider
         Schema::defaultStringLength(191);
         Paginator::useBootstrapFive();
 
+        Gate::define('reset-local-system', fn (User $user): bool => app()->environment('local')
+            && $user->username === 'jsantana'
+            && $user->role === 'super_admin'
+            && $user->is_active
+            && $user->account_status === 'ACTIVE');
+
         VerifyEmail::toMailUsing(function (User $user, string $url): MailMessage {
             $message = (new MailMessage)
                 ->subject(__('Verify your email address'))

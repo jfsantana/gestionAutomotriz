@@ -16,6 +16,7 @@ use App\Http\Controllers\CustomerSelfRegistrationController;
 use App\Http\Controllers\CustomerSubscriptionRateController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\LocalSystemResetController;
 use App\Http\Controllers\MaintenanceOrderController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\Portal\ClientPortalController;
@@ -63,6 +64,12 @@ Route::middleware('guest')->group(function () {
 
 // Rutas protegidas (autenticadas)
 Route::middleware('auth')->group(function () {
+    Route::get('profile/reset-local-system', [LocalSystemResetController::class, 'show'])
+        ->name('local-system-reset.show');
+    Route::post('profile/reset-local-system', [LocalSystemResetController::class, 'store'])
+        ->middleware('throttle:3,1')
+        ->name('local-system-reset.store');
+
     // Pantalla de Aceptación Obligatoria de Políticas (vía middleware EnsurePolicyAccepted)
     Route::get('policies/terms-and-conditions', [PolicyController::class, 'show'])->name('policy.show');
     Route::post('policies/accept', [PolicyController::class, 'accept'])->name('policy.accept');

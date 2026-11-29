@@ -73,6 +73,9 @@
                                     <li><a class="dropdown-item text-primary" href="{{ route('company.profile.edit') }}">Identidad y Logo</a></li>
                                 @endif
                             @endif
+                            @can('reset-local-system')
+                                <li><a class="dropdown-item text-danger" href="{{ route('local-system-reset.show') }}">Reiniciar datos de pruebas</a></li>
+                            @endcan
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form method="POST" action="{{ route('logout') }}">

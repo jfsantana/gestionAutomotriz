@@ -260,6 +260,21 @@ Para desarrollo, `php artisan schedule:work` mantiene el programador en primer p
 
 `subscriptions:process-expired` **no está programado automáticamente** en la configuración actual. Si se requiere esa actualización periódica, el responsable técnico debe programarla expresamente. El control de acceso también evalúa la vigencia al utilizar los módulos.
 
+### Reiniciar los datos de pruebas locales
+
+En el menú del perfil, **Reiniciar datos de pruebas** aparece únicamente para la cuenta activa `jsantana` con rol `super_admin` y `APP_ENV=local`. Las rutas también rechazan otros usuarios y entornos, aunque se intente acceder directamente. No configures QAS ni producción como entorno local.
+
+1. Comprueba la base de datos indicada en la pantalla. Haz un respaldo si necesitas conservar información y evita operaciones simultáneas; detén temporalmente trabajadores de colas y procesos de pruebas.
+2. Revisa los contadores de registros, incluidos los dados de baja.
+3. Introduce tu contraseña actual, escribe exactamente `BORRAR DATOS DE PRUEBAS` y acepta la advertencia de borrado irreversible.
+4. Confirma el borrado. Se renovará tu sesión y regresarás al panel sin desconectarte; las sesiones anteriores se eliminan.
+
+Se eliminan clientes, vehículos, servicios, mantenimientos, empresas/talleres, todos los demás usuarios (incluidos otros superadministradores), pagos y solicitudes, suscripciones asignadas, invitaciones, asociaciones, transferencias antiguas cuando su tabla exista, trabajos de cola, sesiones y enlaces de recuperación de contraseña. Los planes, tarifas, políticas, la aceptación de políticas de `jsantana`, las marcas de vehículos, las migraciones y los archivos generales de la aplicación se conservan.
+
+El reinicio no ejecuta migraciones, no modifica el esquema, no reinicia secuencias de IDs y no crea un respaldo automático. Los registros se borran dentro de una transacción con claves foráneas habilitadas. Si falla la base de datos, se revierte el borrado y no se tocan archivos. Tras confirmar la transacción se eliminan únicamente las fotos y logotipos referenciados dentro de `vehicles/`, `maintenance_photos/` y `company_logos/` del disco público, sin borrados recursivos de carpetas.
+
+Si falla la eliminación de archivos, la pantalla de reinicio informa que los datos ya se borraron pero el reinicio quedó incompleto, sin cerrar tu sesión; revisa en los registros las rutas y permisos pendientes. Volver a ejecutar el reinicio no elimina automáticamente esos archivos sin referencia.
+
 Los envíos manuales y automáticos comparten el máximo de **un correo por mantenimiento y día de Caracas**, incluso si se modifica el vencimiento. El transporte debe aceptar el mensaje antes de guardar `reminder_sent_at`. En un fallo ambiguo de SMTP o una interrupción posterior a la aceptación, consulta al proveedor antes de reintentar: la marca local no garantiza una entrega exactamente una vez.
 
 Los envíos automáticos exigen una orden completada del taller, empresa operativa, asociaciones coherentes, cliente/vehículo disponibles y correo válido. Los controles sin fecha no permiten calcular el aviso de dos días.
