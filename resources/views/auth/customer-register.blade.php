@@ -23,6 +23,7 @@
 
         <form method="POST" action="{{ route('customer.register.store') }}">
             @csrf
+            <p class="small text-muted">Para completar tu cuenta, verifica tu correo y registra tu primer vehículo dentro de 72 horas desde el registro. Si no registras un vehículo, tu cuenta quedará suspendida preventivamente, sin eliminar tus datos.</p>
             <div class="mb-3">
                 <label for="full_name" class="form-label small fw-semibold">Nombre completo</label>
                 <input id="full_name" name="full_name" value="{{ old('full_name') }}" class="form-control" required maxlength="150" autocomplete="name">

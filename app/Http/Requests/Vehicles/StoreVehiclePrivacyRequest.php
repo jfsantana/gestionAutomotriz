@@ -17,21 +17,13 @@ class StoreVehiclePrivacyRequest extends FormRequest
 
     public function rules(): array
     {
-        $currentUser = $this->user();
-        $effectiveCompanyId = $currentUser->role === 'company_admin'
-            ? $currentUser->company_id
-            : $this->input('company_id');
-
         return [
+            // El cliente puede estar asociado a otro taller: el controlador valida
+            // si la placa puede ser tomada (liberada o particular) por este taller.
             'customer_id' => [
                 'required',
                 'integer',
-                Rule::exists('customers', 'id')->where(function ($q) use ($effectiveCompanyId) {
-                    if ($effectiveCompanyId) {
-                        $q->where('company_id', $effectiveCompanyId);
-                    }
-                    $q->whereNull('deleted_at');
-                }),
+                Rule::exists('customers', 'id')->whereNull('deleted_at'),
             ],
             'plate' => ['required', 'string', 'max:30'],
             'vin' => ['nullable', 'string', 'max:50'],

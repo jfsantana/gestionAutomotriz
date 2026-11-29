@@ -215,6 +215,7 @@ Route::middleware('auth')->group(function () {
         Route::get('vehicles/{vehicle}', [ClientPortalController::class, 'vehicleShow'])->name('vehicles.show');
         Route::get('vehicles/{vehicle}/edit', [ClientPortalController::class, 'editVehicle'])->name('vehicles.edit');
         Route::put('vehicles/{vehicle}', [ClientPortalController::class, 'updateVehicle'])->name('vehicles.update');
+        Route::post('vehicles/{vehicle}/release-workshop', [ClientPortalController::class, 'releaseVehicleWorkshop'])->name('vehicles.release-workshop');
         Route::post('vehicles/{vehicle}/decommission', [ClientPortalController::class, 'decommissionVehicle'])->name('vehicles.decommission');
 
         // 3. Historial de Mantenimientos

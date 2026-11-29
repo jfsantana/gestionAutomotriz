@@ -256,6 +256,101 @@ class CustomerWorkshopRelationshipTest extends TestCase
             ->assertSee('PRIVADO1');
     }
 
+    public function test_workshop_can_take_an_unassigned_vehicle_of_its_customer(): void
+    {
+        [$company, $admin] = $this->createWorkshop('Taller Receptor', 'taller-receptor');
+        [$customer, $client] = $this->createCustomer($company);
+
+        // El cliente registra un vehículo particular (sin taller) desde su portal
+        $this->actingAs($client)
+            ->post(route('portal.vehicles.store'), [
+                'plate' => 'LIBRE01',
+                'vehicle_type' => 'carro',
+                'make' => 'Toyota',
+                'model' => 'Yaris',
+                'current_mileage' => 10,
+            ])
+            ->assertRedirect();
+
+        $vehicle = Vehicle::where('plate', 'LIBRE01')->sole();
+        $this->assertNull($vehicle->company_id);
+
+        // El taller lo registra: el vehículo queda asignado al taller
+        $this->actingAs($admin)
+            ->post(route('vehicles.store'), [
+                'customer_id' => $customer->id,
+                'plate' => 'LIBRE01',
+                'vehicle_type' => 'carro',
+                'make' => 'Toyota',
+                'model' => 'Yaris',
+                'current_mileage' => 10,
+            ])
+            ->assertRedirect(route('customers.show', $customer))
+            ->assertSessionHas('success');
+
+        $this->assertSame($company->id, $vehicle->fresh()->company_id);
+        $this->assertSame(1, Vehicle::where('plate', 'LIBRE01')->count());
+    }
+
+    public function test_customer_can_release_a_vehicle_from_its_workshop_and_prices_are_removed(): void
+    {
+        [$oldCompany, $oldAdmin] = $this->createWorkshop('Taller Origen', 'taller-origen');
+        [$newCompany, $newAdmin] = $this->createWorkshop('Taller Destino', 'taller-destino');
+        [$customer, $client, $vehicle] = $this->createCustomer($oldCompany);
+        $order = $this->createWorkshopOrder($oldCompany, $oldAdmin, $customer, $vehicle, 'Servicio con precio', 900);
+
+        // El cliente libera el vehículo del taller actual
+        $this->actingAs($client)
+            ->post(route('portal.vehicles.release-workshop', $vehicle))
+            ->assertRedirect(route('portal.vehicles.show', $vehicle))
+            ->assertSessionHas('success');
+
+        $this->assertNull($vehicle->fresh()->company_id);
+        // Por ética profesional, el precio de la orden del taller anterior se elimina
+        $this->assertNull($order->fresh()->cost);
+        $this->assertSame($oldCompany->id, $order->fresh()->company_id);
+
+        // El nuevo taller ahora sí puede tomar el vehículo
+        $this->actingAs($newAdmin)
+            ->post(route('vehicles.store'), [
+                'customer_id' => $customer->id,
+                'plate' => 'TEST123',
+                'vehicle_type' => 'carro',
+                'make' => 'Toyota',
+                'model' => 'Corolla',
+                'current_mileage' => 100,
+            ])
+            ->assertRedirect(route('customers.show', $customer))
+            ->assertSessionHas('success');
+
+        $this->assertSame($newCompany->id, $vehicle->fresh()->company_id);
+    }
+
+    public function test_workshop_cannot_take_a_vehicle_assigned_to_another_workshop(): void
+    {
+        [$oldCompany] = $this->createWorkshop('Taller Actual', 'taller-actual');
+        [$newCompany, $newAdmin] = $this->createWorkshop('Taller Intruso', 'taller-intruso');
+        [$customer, $client, $vehicle] = $this->createCustomer($oldCompany);
+
+        // El cliente del taller actual también es visible para el nuevo taller como cliente
+        // (el cliente aceptó la asociación al nuevo taller desde otra relación)
+        $customer->update(['company_id' => $newCompany->id]);
+
+        $this->actingAs($newAdmin)
+            ->post(route('vehicles.store'), [
+                'customer_id' => $customer->id,
+                'plate' => 'TEST123',
+                'vehicle_type' => 'carro',
+                'make' => 'Toyota',
+                'model' => 'Corolla',
+                'current_mileage' => 100,
+            ])
+            ->assertSessionHasErrors('plate');
+
+        // El vehículo sigue asignado al taller original
+        $this->assertSame($oldCompany->id, $vehicle->fresh()->company_id);
+    }
+
     /**
      * @return array{Company, User}
      */

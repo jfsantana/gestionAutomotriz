@@ -155,6 +155,7 @@ class GoogleAuthController extends Controller
                 'activated_at' => now(),
                 'email_verified_at' => now(),
                 'email_verification_required' => false,
+                'vehicle_registration_due_at' => now()->addHours(72),
             ]);
         });
     }

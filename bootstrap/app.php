@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureCompanySubscriptionIsActive;
+use App\Http\Middleware\EnsureCustomerRegistrationIsActive;
 use App\Http\Middleware\EnsureIsCustomer;
 use App\Http\Middleware\EnsurePolicyAccepted;
 use App\Http\Middleware\RequireCompanyAdminOrSuperAdmin;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Asegurar que EnsurePolicyAccepted se evalúe en todas las rutas web
         $middleware->web(append: [
+            EnsureCustomerRegistrationIsActive::class,
             EnsurePolicyAccepted::class,
         ]);
     })

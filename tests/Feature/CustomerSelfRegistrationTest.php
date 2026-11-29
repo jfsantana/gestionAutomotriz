@@ -24,12 +24,16 @@ class CustomerSelfRegistrationTest extends TestCase
 
     public function test_customer_can_self_register_without_a_workshop_and_must_verify_email(): void
     {
+        $this->travelTo(now()->setDate(2026, 1, 1)->setTime(12, 0));
+        config(['services.turnstile.key' => 'test-site', 'services.turnstile.secret' => 'test-secret']);
+        Http::preventStrayRequests();
         Notification::fake();
         Http::fake([
             'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
         ]);
 
         $response = $this->post(route('customer.register.store'), [
+            'cf-turnstile-response' => 'valid-token',
             'full_name' => 'Cliente Independiente',
             'email' => 'independiente@example.test',
             'customer_type' => 'individual',
@@ -46,6 +50,7 @@ class CustomerSelfRegistrationTest extends TestCase
         $this->assertNull($user->company_id);
         $this->assertNull($user->email_verified_at);
         $this->assertTrue($user->email_verification_required);
+        $this->assertSame('2026-01-04 12:00:00', $user->vehicle_registration_due_at->format('Y-m-d H:i:s'));
         $this->assertTrue($customer->hasFleetTrialActive());
         $this->assertSame($customer->id, $user->customer_id);
         Notification::assertSentTo($user, VerifyEmail::class);
@@ -60,6 +65,8 @@ class CustomerSelfRegistrationTest extends TestCase
         $this->assertSame('Haz clic en el botón de abajo para verificar tu dirección de correo electrónico.', $verificationMessage->introLines[0]);
         $this->assertSame('Verificar correo electrónico', $verificationMessage->actionText);
         $this->assertSame('Si no creaste una cuenta, no es necesario realizar ninguna otra acción.', $verificationMessage->outroLines[0]);
+        $this->assertStringContainsString('72 horas', $verificationMessage->outroLines[1]);
+        Http::assertSentCount(1);
 
         $this->get(route('portal.vehicles.index'))
             ->assertRedirect(route('verification.notice'));
@@ -83,12 +90,15 @@ class CustomerSelfRegistrationTest extends TestCase
 
     public function test_registration_shows_a_spanish_message_when_email_is_already_registered(): void
     {
+        config(['services.turnstile.key' => 'test-site', 'services.turnstile.secret' => 'test-secret']);
+        Http::preventStrayRequests();
         Http::fake([
             'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
         ]);
         User::factory()->create(['email' => 'existente@example.test']);
 
         $this->post(route('customer.register.store'), [
+            'cf-turnstile-response' => 'valid-token',
             'full_name' => 'Cliente Independiente',
             'email' => 'existente@example.test',
             'customer_type' => 'individual',
@@ -97,10 +107,13 @@ class CustomerSelfRegistrationTest extends TestCase
         ])->assertSessionHasErrors([
             'email' => 'El campo correo electrónico ya está en uso.',
         ]);
+        Http::assertSentCount(1);
     }
 
     public function test_registration_warns_when_email_is_configured_to_be_logged_instead_of_sent(): void
     {
+        config(['services.turnstile.key' => 'test-site', 'services.turnstile.secret' => 'test-secret']);
+        Http::preventStrayRequests();
         config(['mail.default' => 'log']);
         Notification::fake();
         Http::fake([
@@ -108,6 +121,7 @@ class CustomerSelfRegistrationTest extends TestCase
         ]);
 
         $this->post(route('customer.register.store'), [
+            'cf-turnstile-response' => 'valid-token',
             'full_name' => 'Cliente Independiente',
             'email' => 'correo.registrado@example.test',
             'customer_type' => 'individual',
@@ -120,10 +134,13 @@ class CustomerSelfRegistrationTest extends TestCase
 
         $this->assertAuthenticated();
         Notification::assertNothingSent();
+        Http::assertSentCount(1);
     }
 
     public function test_registration_keeps_the_account_and_reports_a_mail_transport_failure_in_spanish(): void
     {
+        config(['services.turnstile.key' => 'test-site', 'services.turnstile.secret' => 'test-secret']);
+        Http::preventStrayRequests();
         Http::fake([
             'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
         ]);
@@ -134,6 +151,7 @@ class CustomerSelfRegistrationTest extends TestCase
 
         $this->followingRedirects()
             ->post(route('customer.register.store'), [
+                'cf-turnstile-response' => 'valid-token',
                 'full_name' => 'Cliente Independiente',
                 'email' => 'correo.sin.envio@example.test',
                 'customer_type' => 'individual',
@@ -147,6 +165,7 @@ class CustomerSelfRegistrationTest extends TestCase
             'email' => 'correo.sin.envio@example.test',
             'role' => 'customer',
         ]);
+        Http::assertSentCount(1);
     }
 
     public function test_verification_resend_warns_when_email_is_configured_to_be_logged_instead_of_sent(): void

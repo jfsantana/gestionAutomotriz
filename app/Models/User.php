@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role', 'company_id', 'customer_id', 'is_active', 'account_status', 'last_login_at', 'activated_at', 'email_verification_required'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role', 'company_id', 'customer_id', 'is_active', 'account_status', 'last_login_at', 'activated_at', 'email_verification_required', 'vehicle_registration_due_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail
 {
@@ -40,6 +40,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return [
             'email_verified_at' => 'datetime',
             'email_verification_required' => 'boolean',
+            'vehicle_registration_due_at' => 'datetime',
             'last_login_at' => 'datetime',
             'activated_at' => 'datetime',
             'is_active' => 'boolean',

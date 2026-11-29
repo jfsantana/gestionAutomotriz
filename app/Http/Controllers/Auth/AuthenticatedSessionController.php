@@ -57,7 +57,9 @@ class AuthenticatedSessionController extends Controller
 
         if (! $user->is_active || in_array($user->account_status, ['BLOCKED', 'DEACTIVATED'], true)) {
             return back()->withErrors([
-                'username' => 'Tu cuenta se encuentra desactivada o dada de baja del sistema.',
+                'username' => $user->account_status === 'INCOMPLETE'
+                    ? 'Tu cuenta fue suspendida porque no registraste tu primer vehículo dentro de 72 horas. Contacta a AutoBitácora para solicitar su reactivación.'
+                    : 'Tu cuenta se encuentra desactivada o dada de baja del sistema.',
             ])->onlyInput('username');
         }
 

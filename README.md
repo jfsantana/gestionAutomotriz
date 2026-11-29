@@ -129,6 +129,7 @@ MAIL_MAILER=log
 - Crea previamente la base indicada y concede al usuario los permisos necesarios.
 - `APP_URL` debe coincidir con la dirección real utilizada por los usuarios; es esencial para los enlaces de invitación y correo.
 - Configura tus propias claves `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`, con el dominio autorizado. No reutilices claves incluidas en archivos de ejemplo para una instalación compartida.
+- El autorregistro exige captcha válido: sin claves configuradas, con claves de prueba o si falla Cloudflare, no se crea la cuenta. La conexión verifica TLS; configura los certificados de PHP correctamente, sin desactivar esa verificación.
 - No publiques el archivo local de entorno ni sus valores en commits, issues o capturas.
 - La zona general de la aplicación está fijada en UTC en [config/app.php](config/app.php). Los recordatorios por email programan expresamente la zona `America/Caracas`; añadir una variable `APP_TIMEZONE` por sí sola no cambia esa configuración.
 
@@ -164,6 +165,8 @@ npm run build
 ```
 
 Para desarrollo continuo, utiliza `npm run dev` en otra terminal. Las vistas administrativas actuales cargan Bootstrap desde CDN: modificar sus clases Blade no exige recompilar Bootstrap.
+
+La paginación global usa las vistas de Bootstrap 5, configuradas en [AppServiceProvider](app/Providers/AppServiceProvider.php), tanto en los listados administrativos como en el portal de clientes. Mantén esa configuración para evitar flechas SVG sin estilos de Tailwind.
 
 ### 5. Iniciar el servidor
 
@@ -223,6 +226,12 @@ Los avisos de órdenes no incluyen los registros personales del portal. Si el co
 
 La tarea definida en [routes/console.php](routes/console.php) ejecuta `maintenance:send-reminders` a las **08:00 en `America/Caracas`**, evitando solapamientos.
 
+También ejecuta `customers:suspend-incomplete-registrations` cada cinco minutos. Solo los nuevos autorregistros gratuitos (formulario o Google) tienen un plazo de 72 horas para registrar su primer vehículo. Cumplido el plazo, la cuenta sin vehículo se suspende con estado `INCOMPLETE`, sin borrar usuarios ni clientes. Registrar el primer vehículo cancela el plazo, incluso si después se da de baja.
+
+Las cuentas anteriores, las creadas por talleres, las vinculadas a talleres y aquellas con plan premium o registros de pago (incluidos pendientes e históricos) no se suspenden por esta política. La suspensión bloquea sesiones abiertas e inicios de sesión. Para una reactivación administrativa revisada, restablece `is_active = true` y `account_status = ACTIVE`; no se inicia otro plazo automático. No hay un formulario nuevo de reactivación.
+
+Al desplegar esta actualización, ejecuta `php artisan migrate --force`, configura claves Turnstile propias y reconstruye la caché de configuración según el procedimiento del servidor. La política automática requiere que el programador esté funcionando; puede aplicar la suspensión hasta cinco minutos después del vencimiento.
+
 En el Programador de tareas de Windows:
 
 - Programa una ejecución **cada minuto**.
@@ -247,6 +256,7 @@ Para desarrollo, `php artisan schedule:work` mantiene el programador en primer p
 | `php artisan maintenance:send-reminders` | Envía los avisos elegibles para vencimientos dentro de dos días. |
 | `php artisan maintenance:send-reminders --company=1` | Limita el envío a la empresa indicada. |
 | `php artisan subscriptions:process-expired` | Actualiza a vencidas las suscripciones activas o de prueba cuya vigencia terminó. Modifica datos. |
+| `php artisan customers:suspend-incomplete-registrations` | Suspende autorregistros elegibles sin vehículo con plazo de 72 horas vencido; conserva los datos. Modifica datos. |
 
 `subscriptions:process-expired` **no está programado automáticamente** en la configuración actual. Si se requiere esa actualización periódica, el responsable técnico debe programarla expresamente. El control de acceso también evalúa la vigencia al utilizar los módulos.
 

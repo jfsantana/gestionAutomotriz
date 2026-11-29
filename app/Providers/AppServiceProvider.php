@@ -6,6 +6,9 @@ use App\Domain\Maintenance\Models\MaintenanceOrder;
 use App\Domain\Users\Models\PlatformPolicy;
 use App\Domain\Users\Models\UserPolicyAcceptance;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -27,6 +30,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+        Paginator::useBootstrapFive();
+
+        VerifyEmail::toMailUsing(function (User $user, string $url): MailMessage {
+            $message = (new MailMessage)
+                ->subject(__('Verify your email address'))
+                ->line(__('Please click the button below to verify your email address.'))
+                ->action(__('Verify Email Address'), $url)
+                ->line(__('If you did not create an account, no further action is required.'));
+
+            if ($user->vehicle_registration_due_at !== null) {
+                $message->line('Para completar tu cuenta, verifica tu correo y registra tu primer vehículo dentro de 72 horas desde el registro. Si no registras un vehículo, tu cuenta quedará suspendida preventivamente, sin eliminar tus datos. Si necesitas ayuda, contacta a AutoBitácora.');
+            }
+
+            return $message;
+        });
 
         Gate::define('send-maintenance-reminder', fn (User $user, MaintenanceOrder $order): bool => $user->is_active
             && $user->role === 'company_admin'

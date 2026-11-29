@@ -157,6 +157,43 @@ class CustomerWorkshopRelationshipService
         });
     }
 
+    /**
+     * Libera un vehículo del taller que lo tiene asignado, dejándolo como particular
+     * del cliente. Por ética profesional, los precios de las órdenes del taller que
+     * lo atendía se eliminan: el próximo taller no debe ver los costos anteriores.
+     */
+    public function releaseVehicleFromWorkshop(Vehicle $vehicle, User $actor): void
+    {
+        DB::transaction(function () use ($vehicle, $actor): void {
+            $lockedVehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->id);
+
+            if ($lockedVehicle->company_id === null) {
+                throw ValidationException::withMessages([
+                    'vehicle' => 'Este vehículo no tiene un taller asignado.',
+                ]);
+            }
+
+            if ($actor->role === 'customer') {
+                if ((int) $actor->customer_id !== (int) $lockedVehicle->customer_id) {
+                    abort(403);
+                }
+            } elseif ($actor->role === 'company_admin') {
+                if ((int) $actor->company_id !== (int) $lockedVehicle->company_id) {
+                    abort(403);
+                }
+            } elseif ($actor->role !== 'super_admin') {
+                abort(403);
+            }
+
+            MaintenanceOrder::withTrashed()
+                ->where('vehicle_id', $lockedVehicle->id)
+                ->where('company_id', $lockedVehicle->company_id)
+                ->update(['cost' => null]);
+
+            $lockedVehicle->update(['company_id' => null]);
+        });
+    }
+
     public function endRelationship(Customer $customer, User $actor): bool
     {
         $company = DB::transaction(function () use ($customer, $actor): Company {

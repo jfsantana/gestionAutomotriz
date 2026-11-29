@@ -18,3 +18,7 @@ Schedule::command('maintenance:send-reminders')
 Schedule::command('fleet-subscriptions:process-expired')
     ->dailyAt('00:05')
     ->withoutOverlapping();
+
+Schedule::command('customers:suspend-incomplete-registrations')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

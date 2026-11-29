@@ -34,9 +34,25 @@
                     <li class="mb-2">Color: <strong>{{ $vehicle->color ?? '—' }}</strong></li>
                     <li class="mb-2">Kilometraje Registrado: <strong>{{ number_format($vehicle->current_mileage) }} km</strong></li>
                     <li class="mb-0">Combustible: <strong>{{ $vehicle->fuel_type ? ucfirst($vehicle->fuel_type) : '—' }}</strong></li>
+                    <li class="mt-2 pt-2 border-top">
+                        Taller asignado:
+                        @if($vehicle->company)
+                            <strong>{{ $vehicle->company->name }}</strong>
+                        @else
+                            <span class="badge bg-secondary">Particular (sin taller)</span>
+                        @endif
+                    </li>
                 </ul>
             </div>
-            <div class="card-footer bg-light p-3 border-top">
+            <div class="card-footer bg-light p-3 border-top d-grid gap-2">
+                @if($vehicle->company_id)
+                    <form method="POST" action="{{ route('portal.vehicles.release-workshop', $vehicle) }}" onsubmit="return confirm('¿Confirmas liberar este vehículo de {{ $vehicle->company?->name }}? El vehículo quedará como particular y los precios de los servicios de ese taller se eliminarán por privacidad. Otro taller podrá registrarlo después.');">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-warning btn-sm w-100 fw-semibold">
+                            Liberar del Taller Actual
+                        </button>
+                    </form>
+                @endif
                 <form method="POST" action="{{ route('portal.vehicles.decommission', $vehicle) }}" onsubmit="return confirm('¿Confirmas dar de baja este vehículo de tu cuenta? Se desvinculará de tu perfil.');">
                     @csrf
                     <button type="submit" class="btn btn-outline-danger btn-sm w-100 fw-semibold">

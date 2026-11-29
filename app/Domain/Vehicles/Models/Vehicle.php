@@ -5,6 +5,7 @@ namespace App\Domain\Vehicles\Models;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Companies\Models\Customer;
 use App\Domain\Maintenance\Models\MaintenanceOrder;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -85,6 +86,13 @@ class Vehicle extends Model
             if (! array_key_exists('company_id', $vehicle->getAttributes())) {
                 $vehicle->company_id = $customer->company_id;
             }
+        });
+
+        static::created(function (Vehicle $vehicle): void {
+            User::query()
+                ->where('customer_id', $vehicle->customer_id)
+                ->whereNotNull('vehicle_registration_due_at')
+                ->update(['vehicle_registration_due_at' => null]);
         });
 
         static::updating(function (Vehicle $vehicle) {

@@ -4,18 +4,34 @@ namespace App\Rules;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Translation\PotentiallyTranslatedString;
 
 class TurnstileRule implements ValidationRule
 {
+    public function __construct(private bool $requireConfigured = false) {}
+
     /**
      * Run the validation rule.
      *
-     * @param  \Closure(string, ?string=): \Illuminate\Translation\PotentiallyTranslatedString  $fail
+     * @param  Closure(string, ?string=): PotentiallyTranslatedString  $fail
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         $secretKey = config('services.turnstile.secret');
+        $siteKey = config('services.turnstile.key');
+
+        if ($this->requireConfigured
+            && (blank($secretKey) || blank($siteKey)
+                || preg_match('/^[123]x0{6}/', $secretKey)
+                || preg_match('/^[123]x0{6}/', $siteKey))) {
+            Log::error('El autorregistro está bloqueado porque Turnstile no tiene claves válidas configuradas.');
+            $fail('El registro no está disponible temporalmente. Contacta a AutoBitácora.');
+
+            return;
+        }
 
         if (empty($secretKey)) {
             return;
@@ -23,12 +39,13 @@ class TurnstileRule implements ValidationRule
 
         if (empty($value)) {
             $fail('Por favor complete la verificación de seguridad (Captcha).');
+
             return;
         }
 
         try {
             $response = Http::asForm()
-                ->withoutVerifying()
+                ->connectTimeout(3)
                 ->timeout(10)
                 ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
                     'secret' => $secretKey,
@@ -37,16 +54,16 @@ class TurnstileRule implements ValidationRule
                 ]);
 
             if (! $response->successful() || ! ($response->json('success') === true)) {
-                \Illuminate\Support\Facades\Log::warning('Turnstile falló verificación:', [
+                Log::warning('Turnstile falló verificación:', [
                     'status' => $response->status(),
-                    'body' => $response->json(),
                 ]);
-                $errorCodes = $response->json('error-codes', []);
-                $fail('La verificación de Cloudflare ha fallado (' . implode(', ', $errorCodes) . '). Intente nuevamente.');
+                $fail('La verificación de seguridad ha fallado. Intenta nuevamente.');
             }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Excepción al conectar con Cloudflare Turnstile: ' . $e->getMessage());
-            $fail('Error al conectar con el servicio de verificación: ' . $e->getMessage());
+        } catch (ConnectionException $exception) {
+            Log::error('No se pudo conectar con Cloudflare Turnstile.', [
+                'exception_class' => $exception::class,
+            ]);
+            $fail('No se pudo completar la verificación de seguridad. Intenta nuevamente más tarde.');
         }
     }
 }

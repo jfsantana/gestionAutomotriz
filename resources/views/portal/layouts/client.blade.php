@@ -171,6 +171,10 @@
                 </div>
             @endif
 
+            @if(auth()->user()->vehicle_registration_due_at)
+                <p class="small text-muted">Registra tu primer vehículo dentro de 72 horas desde el registro para evitar la suspensión preventiva de tu cuenta. Si necesitas ayuda, contacta a AutoBitácora.</p>
+            @endif
+
             @yield('content')
         </main>
     </div>

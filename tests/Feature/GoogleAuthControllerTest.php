@@ -79,6 +79,7 @@ class GoogleAuthControllerTest extends TestCase
         $this->assertFalse($user->fresh()->email_verification_required);
         $this->assertNotNull($customer->fresh()->fleet_trial_started_at);
         $this->assertNotNull($user->fresh()->last_login_at);
+        $this->assertNull($user->fresh()->vehicle_registration_due_at);
     }
 
     public function test_google_customer_is_redirected_to_portal_from_workshop_dashboard(): void
@@ -146,6 +147,7 @@ class GoogleAuthControllerTest extends TestCase
 
     public function test_verified_google_email_creates_and_authenticates_an_orphan_fleet_customer(): void
     {
+        $this->travelTo(now()->setDate(2026, 1, 1)->setTime(12, 0));
         $this->configureGoogle();
         $this->mockGoogleUser('new.fleet@example.test', true, 'Nuevo Propietario');
 
@@ -171,6 +173,7 @@ class GoogleAuthControllerTest extends TestCase
         $this->assertFalse($customer->is_fleet_premium);
         $this->assertSame(3, $customer->vehicle_limit);
         $this->assertNotNull($customer->fleet_trial_started_at);
+        $this->assertSame('2026-01-04 12:00:00', $user->vehicle_registration_due_at->format('Y-m-d H:i:s'));
     }
 
     public function test_google_login_does_not_duplicate_an_existing_workshop_customer_without_a_user(): void

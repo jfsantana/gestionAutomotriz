@@ -67,7 +67,6 @@ class VehicleController extends Controller
         $data = $request->validated();
 
         $customer = Customer::findOrFail($data['customer_id']);
-        $this->authorizeCustomerAccess($currentUser, $customer);
 
         // El vehículo queda asignado al taller que lo registra (no necesariamente
         // el taller actual del cliente, que puede tener vehículos en varios talleres).
@@ -78,15 +77,54 @@ class VehicleController extends Controller
         $plate = strtoupper(trim($data['plate']));
         $data['plate'] = $plate;
 
-        // Regla de privacidad: Verificar si la placa ya se encuentra asignada
-        $existingVehicle = Vehicle::where('company_id', $companyId)
+        // Un taller puede registrar un vehículo de un cliente asociado a otro taller
+        // solo cuando la placa está liberada como particular de ese cliente. En cualquier
+        // otro caso con cliente ajeno, se aplica la autorización estricta por empresa.
+        if ($currentUser->role === 'company_admin'
+            && (int) $customer->company_id !== (int) $currentUser->company_id) {
+            $orphanAvailable = Vehicle::whereNull('company_id')
+                ->where('plate', $plate)
+                ->where('customer_id', $customer->id)
+                ->exists();
+
+            if (! $orphanAvailable) {
+                $this->authorizeCustomerAccess($currentUser, $customer);
+            }
+        }
+
+        // Regla de privacidad: la placa es única dentro del taller
+        $existingInWorkshop = Vehicle::where('company_id', $companyId)
             ->where('plate', $plate)
             ->first();
 
-        if ($existingVehicle) {
+        if ($existingInWorkshop) {
             return back()
                 ->withErrors([
                     'plate' => 'Este vehículo ya se encuentra registrado en la plataforma. Por seguridad y privacidad, no puede ser reasignado directamente ni es posible consultar su información por placa. El usuario o cliente que actualmente lo tiene asignado debe darlo de baja desde su cuenta; al realizar la baja, todo el historial previo se eliminará permanentemente para permitir un nuevo registro limpio.',
+                ])
+                ->withInput();
+        }
+
+        // Si la placa existe como vehículo particular del cliente (sin taller asignado),
+        // el taller lo toma y lo asigna a su cuenta.
+        $orphanVehicle = Vehicle::whereNull('company_id')
+            ->where('plate', $plate)
+            ->where('customer_id', $customer->id)
+            ->first();
+
+        if ($orphanVehicle) {
+            $orphanVehicle->update(['company_id' => $companyId]);
+
+            return redirect()
+                ->route('customers.show', $customer)
+                ->with('success', "El vehículo con placa '{$plate}' fue asignado a tu taller. Ya puedes registrarle mantenimientos.");
+        }
+
+        // Si la placa está asignada a otro taller, el cliente debe liberarla primero
+        if (Vehicle::where('plate', $plate)->exists()) {
+            return back()
+                ->withErrors([
+                    'plate' => 'Este vehículo ya tiene un taller asignado. Por privacidad, el cliente debe liberarlo desde su portal (sección Mis Vehículos) antes de que puedas registrarlo en tu taller.',
                 ])
                 ->withInput();
         }

@@ -31,7 +31,9 @@ class CustomerSelfRegistrationController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'customer_type' => ['required', Rule::in(['individual', 'fleet_owner'])],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'cf-turnstile-response' => [new TurnstileRule],
+            'cf-turnstile-response' => ['bail', 'required', 'string', new TurnstileRule(requireConfigured: true)],
+        ], [
+            'cf-turnstile-response.required' => 'Por favor completa la verificación de seguridad (Captcha).',
         ]);
 
         $user = DB::transaction(function () use ($data): User {
@@ -65,6 +67,7 @@ class CustomerSelfRegistrationController extends Controller
                 'account_status' => 'ACTIVE',
                 'activated_at' => now(),
                 'email_verification_required' => true,
+                'vehicle_registration_due_at' => now()->addHours(72),
             ]);
         });
 

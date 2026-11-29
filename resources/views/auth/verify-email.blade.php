@@ -7,6 +7,9 @@
     <div class="card-body text-center">
         <h3 class="fw-bold text-dark mb-3">Verifica tu correo</h3>
         <p class="text-muted">Enviamos un enlace a <strong>{{ auth()->user()->email }}</strong>. Confirma tu dirección para acceder al portal.</p>
+        @if(auth()->user()->vehicle_registration_due_at)
+            <p class="small text-muted">Registra tu primer vehículo dentro de 72 horas desde el registro para evitar la suspensión preventiva de tu cuenta. Si necesitas ayuda, contacta a AutoBitácora.</p>
+        @endif
 
         @if ($errors->any())
             <div class="alert alert-danger small" role="alert">

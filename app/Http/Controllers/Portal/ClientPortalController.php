@@ -10,6 +10,7 @@ use App\Domain\Vehicles\Models\Vehicle;
 use App\Domain\Vehicles\Models\VehicleBrand;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\CustomerWorkshopRelationshipService;
 use App\Services\MaintenanceReminderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -282,6 +283,28 @@ class ClientPortalController extends Controller
 
         return redirect()->route('portal.vehicles.show', $vehicle)
             ->with('success', "Vehículo con placa '{$vehicle->plate}' actualizado correctamente.");
+    }
+
+    /**
+     * El cliente libera un vehículo de su taller actual: queda como particular y los
+     * precios de las órdenes de ese taller se eliminan por ética profesional.
+     */
+    public function releaseVehicleWorkshop(Request $request, Vehicle $vehicle): RedirectResponse
+    {
+        $accessRedirect = $this->redirectIfFleetAccessExpired($request->user()->customer);
+        if ($accessRedirect) {
+            return $accessRedirect;
+        }
+
+        $this->authorizeCustomerVehicle($request->user(), $vehicle);
+
+        $workshopName = $vehicle->company?->name ?? 'el taller';
+
+        app(CustomerWorkshopRelationshipService::class)
+            ->releaseVehicleFromWorkshop($vehicle, $request->user());
+
+        return redirect()->route('portal.vehicles.show', $vehicle)
+            ->with('success', "El vehículo con placa '{$vehicle->plate}' fue liberado de {$workshopName}. Ahora es un vehículo particular y otro taller puede registrarlo.");
     }
 
     /**
