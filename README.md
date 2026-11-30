@@ -66,6 +66,8 @@ El acceso depende también del estado del usuario, de la empresa/suscripción y 
 
 En el login, **¿Olvidaste tu contraseña?** permite solicitar un enlace de recuperación por correo para cualquier rol. El enlace vence a los 60 minutos y solo puede usarse una vez; al restablecer la contraseña debes iniciar sesión nuevamente. La recuperación no reactiva cuentas suspendidas ni modifica su verificación de correo. Se usa el correo existente, independientemente de WhatsApp, y se limita la frecuencia de solicitudes sin revelar si una dirección está registrada.
 
+Las invitaciones al portal solo activan cuentas pendientes (`INVITED`, inactivas y nunca activadas). El correo del cliente debe coincidir con el de su cuenta; cambiar el contacto desde el taller no cambia la identidad de acceso ni permite recuperar su contraseña. Reenviar una invitación pendiente invalida el enlace anterior. Al abrir y usar el enlace se comprueban nuevamente la cuenta, el propietario y la empresa; las cuentas activas, bloqueadas o dadas de baja deben utilizar el flujo de recuperación correspondiente, no una nueva activación.
+
 La relación operativa es **Empresa → Cliente → Vehículos → Mantenimientos**. Las consultas operativas comprueban la coherencia de estas asociaciones. Un cliente no accede al panel del taller y el personal sin una empresa válida no obtiene acceso global.
 
 **Excepción importante:** el envío manual de recordatorios por correo corresponde únicamente al administrador activo de la empresa propietaria. No está habilitado para superadministradores, mecánicos ni clientes.

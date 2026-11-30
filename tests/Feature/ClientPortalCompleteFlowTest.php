@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Billing\Models\CompanySubscription;
+use App\Domain\Billing\Models\SubscriptionPlan;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Companies\Models\Customer;
 use App\Domain\Users\Models\ClientInvitation;
@@ -13,6 +15,7 @@ use App\Models\User;
 use Database\Seeders\PlatformPolicySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ClientPortalCompleteFlowTest extends TestCase
@@ -84,6 +87,7 @@ class ClientPortalCompleteFlowTest extends TestCase
     public function test_workshop_admin_can_send_portal_invitation_to_customer(): void
     {
         Mail::fake();
+        $this->enableWorkshopSubscription();
 
         $response = $this->actingAs($this->adminCompany)->post("/customers/{$this->customer->id}/invite");
 
@@ -104,6 +108,207 @@ class ClientPortalCompleteFlowTest extends TestCase
         Mail::assertSent(ClientPortalInvitationMail::class, function ($mail) {
             return $mail->hasTo('juan.propietario@gmail.com');
         });
+    }
+
+    #[TestWith(['ACTIVE', true])]
+    #[TestWith(['BLOCKED', false])]
+    #[TestWith(['DEACTIVATED', false])]
+    public function test_workshop_cannot_reinvite_established_accounts_after_changing_contact_email(string $status, bool $active): void
+    {
+        Mail::fake();
+        $this->enableWorkshopSubscription();
+        $user = $this->createInvitedUser();
+        $user->update(['account_status' => $status, 'is_active' => $active, 'activated_at' => now()]);
+        $originalPassword = $user->password;
+
+        $this->actingAs($this->adminCompany)->put(route('customers.update', $this->customer), [
+            'full_name' => $this->customer->full_name,
+            'customer_type' => 'individual',
+            'email' => 'another-owner@example.com',
+        ])->assertSessionHasNoErrors();
+
+        $this->post(route('customers.invite', $this->customer))->assertSessionHasErrors('email');
+
+        $this->assertDatabaseCount('client_invitations', 0);
+        $this->assertSame('juan.propietario@gmail.com', $user->fresh()->email);
+        $this->assertSame($originalPassword, $user->fresh()->password);
+        Mail::assertNothingSent();
+    }
+
+    public function test_pending_account_invitation_cannot_be_redirected_to_a_changed_contact_email(): void
+    {
+        Mail::fake();
+        $this->enableWorkshopSubscription();
+        $user = $this->createInvitedUser();
+        $this->customer->update(['email' => 'another-owner@example.com']);
+
+        $this->actingAs($this->adminCompany)
+            ->post(route('customers.invite', $this->customer))
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseCount('client_invitations', 0);
+        $this->assertSame('juan.propietario@gmail.com', $user->fresh()->email);
+        $this->assertFalse($user->fresh()->is_active);
+        Mail::assertNothingSent();
+    }
+
+    public function test_active_account_cannot_be_reinvited_even_when_contact_email_matches(): void
+    {
+        Mail::fake();
+        $this->enableWorkshopSubscription();
+        $user = $this->createInvitedUser();
+        $user->update(['is_active' => true, 'account_status' => 'ACTIVE']);
+
+        $this->actingAs($this->adminCompany)
+            ->post(route('customers.invite', $this->customer))
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseCount('client_invitations', 0);
+        Mail::assertNothingSent();
+    }
+
+    public function test_pending_account_can_be_reinvited_and_previous_token_is_rejected(): void
+    {
+        Mail::fake();
+        $this->enableWorkshopSubscription();
+        $user = $this->createInvitedUser();
+        $invitation = $this->createInvitation($user);
+
+        $this->actingAs($this->adminCompany)
+            ->post(route('customers.invite', $this->customer))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $this->assertModelMissing($invitation);
+        $this->assertDatabaseCount('client_invitations', 1);
+        $this->assertSame($user->id, ClientInvitation::sole()->user_id);
+        Mail::assertSent(ClientPortalInvitationMail::class, fn ($mail): bool => $mail->hasTo($user->email));
+        $this->post(route('logout'));
+        $this->post('/portal/activate/security-regression-token', [
+            'password' => 'NewPassword2026',
+            'password_confirmation' => 'NewPassword2026',
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('username');
+        $this->assertGuest();
+        $this->assertFalse($user->fresh()->is_active);
+    }
+
+    #[TestWith(['ACTIVE', true, false])]
+    #[TestWith(['INVITED', true, false])]
+    #[TestWith(['BLOCKED', false, false])]
+    #[TestWith(['DEACTIVATED', false, false])]
+    #[TestWith(['INVITED', false, true])]
+    public function test_activation_token_cannot_reset_an_account_that_is_not_pending(string $status, bool $active, bool $previouslyActivated): void
+    {
+        $user = $this->createInvitedUser();
+        $invitation = $this->createInvitation($user);
+        $user->update([
+            'account_status' => $status,
+            'is_active' => $active,
+            'activated_at' => $previouslyActivated ? now() : null,
+        ]);
+
+        $this->assertInvalidActivation($user, $invitation);
+    }
+
+    public function test_activation_token_is_rejected_when_customer_email_no_longer_matches_account(): void
+    {
+        $user = $this->createInvitedUser();
+        $invitation = $this->createInvitation($user);
+        $this->customer->update(['email' => 'another-owner@example.com']);
+
+        $this->assertInvalidActivation($user, $invitation);
+    }
+
+    #[TestWith(['expired'])]
+    #[TestWith(['used'])]
+    public function test_expired_or_used_activation_tokens_do_not_change_pending_accounts(string $state): void
+    {
+        $user = $this->createInvitedUser();
+        $invitation = $this->createInvitation($user);
+        $invitation->update($state === 'expired'
+            ? ['expires_at' => now()->subMinute()]
+            : ['used_at' => now()]);
+        $originalUsedAt = $invitation->fresh()->getRawOriginal('used_at');
+        $originalUser = $user->fresh()->getAttributes();
+
+        $this->post('/portal/activate/security-regression-token', [
+            'password' => 'NewPassword2026',
+            'password_confirmation' => 'NewPassword2026',
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('username');
+
+        $this->assertGuest();
+        $this->assertSame($originalUser, $user->fresh()->getAttributes());
+        $this->assertSame($originalUsedAt, $invitation->fresh()->getRawOriginal('used_at'));
+    }
+
+    #[TestWith(['role'])]
+    #[TestWith(['customer_id'])]
+    #[TestWith(['company_id'])]
+    public function test_activation_rejects_an_account_no_longer_matching_invitation_ownership(string $attribute): void
+    {
+        $user = $this->createInvitedUser();
+        $invitation = $this->createInvitation($user);
+        $user->update([$attribute => $attribute === 'role' ? 'mechanic' : null]);
+
+        $this->assertInvalidActivation($user, $invitation);
+    }
+
+    private function assertInvalidActivation(User $user, ClientInvitation $invitation): void
+    {
+        $original = $user->fresh()->getAttributes();
+
+        $this->get('/portal/activate/security-regression-token')
+            ->assertOk()->assertViewIs('portal.auth.expired_token');
+        $this->post('/portal/activate/security-regression-token', [
+            'password' => 'NewPassword2026',
+            'password_confirmation' => 'NewPassword2026',
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('username');
+
+        $this->assertGuest();
+        $this->assertSame($original, $user->fresh()->getAttributes());
+        $this->assertNull($invitation->fresh()->used_at);
+    }
+
+    private function createInvitedUser(): User
+    {
+        return User::factory()->unverified()->create([
+            'role' => 'customer',
+            'customer_id' => $this->customer->id,
+            'company_id' => $this->company->id,
+            'email' => $this->customer->email,
+            'is_active' => false,
+            'account_status' => 'INVITED',
+            'activated_at' => null,
+        ]);
+    }
+
+    private function createInvitation(User $user): ClientInvitation
+    {
+        $this->freezeTime();
+
+        return ClientInvitation::create([
+            'user_id' => $user->id,
+            'customer_id' => $this->customer->id,
+            'company_id' => $this->company->id,
+            'token' => hash('sha256', 'security-regression-token'),
+            'expires_at' => now()->addHours(48),
+        ]);
+    }
+
+    private function enableWorkshopSubscription(): void
+    {
+        $plan = SubscriptionPlan::create([
+            'name' => 'Plan de invitaciones',
+            'slug' => 'invitation-test',
+            'monthly_price' => 50,
+        ]);
+        CompanySubscription::create([
+            'company_id' => $this->company->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+            'billing_cycle' => 'monthly',
+            'starts_at' => today(),
+            'ends_at' => today()->addMonth(),
+        ]);
     }
 
     /**

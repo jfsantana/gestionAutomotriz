@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'username', 'email', 'password', 'role', 'company_id', 'customer_id', 'is_active', 'account_status', 'last_login_at', 'activated_at', 'email_verification_required', 'vehicle_registration_due_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -70,6 +71,18 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function isCustomer(): bool
     {
         return $this->role === 'customer';
+    }
+
+    public function canActivateClientPortal(Customer $customer): bool
+    {
+        return $this->isCustomer()
+            && ! $this->is_active
+            && $this->account_status === 'INVITED'
+            && $this->activated_at === null
+            && (int) $this->customer_id === (int) $customer->id
+            && (int) $this->company_id === (int) $customer->company_id
+            && filled($this->email)
+            && Str::lower($this->email) === Str::lower($customer->email ?? '');
     }
 
     /**

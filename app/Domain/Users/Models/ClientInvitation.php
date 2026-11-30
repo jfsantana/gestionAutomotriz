@@ -62,6 +62,11 @@ class ClientInvitation extends Model
 
     public function isValid(): bool
     {
-        return ! $this->used_at && ! $this->isExpired();
+        return ! $this->used_at
+            && ! $this->isExpired()
+            && $this->customer !== null
+            && $this->user !== null
+            && (int) $this->company_id === (int) $this->customer->company_id
+            && $this->user->canActivateClientPortal($this->customer);
     }
 }

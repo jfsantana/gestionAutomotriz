@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Billing\Models\CompanySubscription;
+use App\Domain\Billing\Models\SubscriptionPlan;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Companies\Models\Customer;
 use App\Domain\Maintenance\Models\MaintenanceOrder;
@@ -262,6 +264,7 @@ class CompanyOwnershipTest extends TestCase
     public function test_invitation_does_not_take_over_an_account_from_another_company(): void
     {
         Mail::fake();
+        $this->enableInvitationSubscription();
         $foreignUser = User::factory()->create([
             'email' => $this->customerA->email, 'role' => 'customer',
             'customer_id' => $this->customerB->id, 'company_id' => $this->companyB->id,
@@ -278,9 +281,11 @@ class CompanyOwnershipTest extends TestCase
     public function test_invitation_can_be_resent_to_the_same_customer_account(): void
     {
         Mail::fake();
-        $user = User::factory()->create([
+        $this->enableInvitationSubscription();
+        $user = User::factory()->unverified()->create([
             'email' => $this->customerA->email, 'role' => 'customer',
             'customer_id' => $this->customerA->id, 'company_id' => $this->companyA->id,
+            'is_active' => false, 'account_status' => 'INVITED', 'activated_at' => null,
         ]);
 
         $this->actingAs($this->adminA)->post(route('customers.invite', $this->customerA))
@@ -288,6 +293,19 @@ class CompanyOwnershipTest extends TestCase
 
         $this->assertDatabaseHas('client_invitations', ['user_id' => $user->id, 'customer_id' => $this->customerA->id, 'company_id' => $this->companyA->id]);
         Mail::assertSent(ClientPortalInvitationMail::class, fn ($mail) => $mail->hasTo($this->customerA->email));
+    }
+
+    private function enableInvitationSubscription(): void
+    {
+        $plan = SubscriptionPlan::create([
+            'name' => 'Plan de invitaciones', 'slug' => 'invitation-test', 'monthly_price' => 50,
+        ]);
+        CompanySubscription::create([
+            'company_id' => $this->companyA->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active', 'billing_cycle' => 'monthly',
+            'starts_at' => today(), 'ends_at' => today()->addMonth(),
+        ]);
     }
 
     private function order(Vehicle $vehicle, array $attributes = []): MaintenanceOrder
