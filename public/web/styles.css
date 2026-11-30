@@ -243,6 +243,10 @@ h3 { font-weight: 650; }
 .features { background: var(--paper); border-block: 1px solid var(--line); }
 .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .feature-card { border: 1px solid var(--line); border-radius: 12px; padding: 30px; background: white; }
+.feature-media { position: relative; margin-bottom: 34px; }
+.feature-media > img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 9px; background: var(--paper); }
+.feature-media > .feature-photo-people { object-position: center 15%; }
+.feature-media .feature-icon { position: absolute; left: 14px; bottom: -20px; margin: 0; background: white; box-shadow: 0 4px 12px #10233815; }
 .feature-icon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #dbe8f4; border-radius: 11px; background: #f0f6fc; color: var(--blue); margin-bottom: 23px; }
 .feature-icon .icon { width: 23px; height: 23px; }
 .feature-card h3 { font-size: 19px; letter-spacing: -.03em; margin-bottom: 13px; }
