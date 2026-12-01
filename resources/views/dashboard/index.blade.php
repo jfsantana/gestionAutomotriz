@@ -11,11 +11,6 @@
             <p class="text-muted mb-0 small">Sistema Multiempresa de Gestión y Trazabilidad Automotriz</p>
         </div>
     </div>
-    <div class="btn-toolbar mb-2 mb-md-0">
-        <a href="{{ route('health') }}" target="_blank" class="btn btn-sm btn-outline-primary">
-            Verificar Endpoint /health (JSON)
-        </a>
-    </div>
 </div>
 
 <!-- Bienvenida Institucional -->
@@ -144,7 +139,7 @@
 
 <!-- Estado Técnico del Sistema -->
 <div class="row g-4 mb-4">
-    <div class="col-md-6">
+    <div class="col-12">
         <div class="card shadow-sm border-0 h-100">
             <div class="card-header bg-white py-3 border-bottom">
                 <h5 class="card-title mb-0 fw-semibold">Estado de Salud del Sistema</h5>
@@ -192,30 +187,5 @@
         </div>
     </div>
 
-    <!-- Accesos Rápidos Placeholder -->
-    <div class="col-md-6">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white py-3 border-bottom">
-                <h5 class="card-title mb-0 fw-semibold">Accesos Rápidos Arquitectónicos</h5>
-            </div>
-            <div class="card-body">
-                <p class="text-muted small mb-3">Módulos en preparación para fases posteriores (placeholders no funcionales):</p>
-                <div class="d-grid gap-2">
-                    <button class="btn btn-outline-secondary text-start py-2" type="button" disabled>
-                        <strong>Empresas y Talleres</strong> &mdash; <small class="text-muted">Gestión de tenants y configuraciones (Fase 1)</small>
-                    </button>
-                    <button class="btn btn-outline-secondary text-start py-2" type="button" disabled>
-                        <strong>Gestión de Vehículos</strong> &mdash; <small class="text-muted">Registro y expedientes automotrices (Fase 2)</small>
-                    </button>
-                    <button class="btn btn-outline-secondary text-start py-2" type="button" disabled>
-                        <strong>Órdenes de Mantenimiento</strong> &mdash; <small class="text-muted">Flujos de trabajo y checklist (Fase 2)</small>
-                    </button>
-                    <button class="btn btn-outline-secondary text-start py-2" type="button" disabled>
-                        <strong>Facturación y Suscripciones</strong> &mdash; <small class="text-muted">Módulo SaaS y planes (Fase 4)</small>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 @endsection
